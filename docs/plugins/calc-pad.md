@@ -3,7 +3,7 @@
 逐行计算的稿纸：每行写一个算式，右侧实时显示结果；支持变量、百分比、进制、单位换算。同时在主面板里直接输入算式就能看到结果（快速计算）。UI 设计稿见 `docs/UI.fig` 的“07 计算稿纸”页。
 
 - 形态：**前台 wasm 插件**（非后台常驻），两个功能：快速计算（`list` 模式）、稿纸（`dsl` 模式）。
-- 里程碑：快速计算 M2（作为第一个官方示例插件，用来验证 ABI 与 `list` 模式），稿纸 M3（依赖 `dsl` 模式与官方组件 `<line-sheet>`），汇率换算 M4 以后（需要联网，见 §11）。
+- 里程碑：快速计算 M2（作为第一个官方示例插件，用来验证 ABI 与 `list` 模式），稿纸 M3（依赖 `dsl` 模式、宿主原语 `text-area`，以及插件自带的组件 `<calc:sheet>`），汇率换算 M4 以后（需要联网，见 §11）。
 - 灵感来自 Soulver、Numi 这类稿纸式计算器；不兼容它们的文件格式。
 
 ## 1. 目标与非目标
@@ -240,7 +240,7 @@ type Sheet struct {
 
 type State struct {
 	Sheets     []Sheet  `json:"sheets"`
-	Text       string   `json:"text"`       // 当前稿纸全文，v-model 绑定到 <line-sheet>
+	Text       string   `json:"text"`       // 当前稿纸全文，v-model 绑定到 <calc:sheet>
 	Results    []string `json:"results"`    // 与行一一对应的显示结果，空字符串表示该行无结果
 	Errors     []string `json:"errors"`     // 与行对应的错误提示，空表示无错
 	ErrCols    []int    `json:"errCols"`    // 错误起始列，-1 表示无
@@ -276,7 +276,7 @@ type Actions interface {
       <button variant="ghost" @click="clear">{{ t('pad.clear') }}</button>
     </row>
     <divider />
-    <line-sheet grow="1" v-model="text" :results="results" :errors="errors" :error-cols="errCols"
+    <calc:sheet grow="1" v-model="text" :results="results" :errors="errors" :error-cols="errCols"
                 :placeholder="t('pad.placeholder')" @copy-line="copyLine" />
     <divider />
     <row padding="6 12" gap="12" align="center">
@@ -290,21 +290,19 @@ type Actions interface {
 </template>
 ```
 
-### 8.3 依赖的官方组件 `<line-sheet>`
+### 8.3 界面组件：插件自带，基于宿主原语
 
-插件不能自带组件（[05](../05-plugin-ui.md)），逐行结果的编辑器必须由宿主提供：
+稿纸编辑器不再依赖宿主的专用组件，而是 calc-pad 自己的组件 `<calc:sheet>`（命名空间 `calc`，只在本插件内可见，见 [05](../05-plugin-ui.md#插件自定义组件)），用宿主原语搭成：
 
-| 能力 | 要求 |
+| 能力 | 用什么实现 |
 |---|---|
-| 多行等宽文本编辑 | 等宽字体、固定行高、**不自动换行**（保证行与结果对齐），长行横向滚动 |
-| 右侧结果列 | 与每行对齐；`results[i]` 右对齐显示；有错误行用红色并在输入列用波浪下划线标出 `errCols[i]` |
-| 输入体验 | 输入法兼容、撤销/重做、选择与复制、`Tab` 缩进被禁用（用于焦点） |
-| 事件 | `v-model` 全文；`@copy-line(i)` 点击结果或按 `Ctrl+Enter` 触发；光标所在行高亮 |
-| 性能 | 500 行不卡顿（虚拟化）；结果更新只重绘变化的行 |
-| 语法着色（可选） | 数字、变量、函数、注释的轻量着色，由宿主按固定词法规则着色，不由插件提供 |
+| 多行等宽编辑、行号槽、不换行、横向滚动、500 行虚拟化 | 原语 `text-area`（`monospace`、固定行高、`wrap="off"`、`gutter`） |
+| 错误行高亮与波浪下划线 | `text-area` 的 `decorations`，范围取自状态里的 `errors` / `errCols` |
+| 语法着色（变量、函数、数字、注释） | `decorations`，由 calc-pad 的词法在插件内计算（行数不多，整稿一次算完） |
+| 右侧结果列（右对齐，与每行对齐） | 同一固定行高的 `list` 或 `column`，`results[i]` 逐行显示；与 `text-area` 共用滚动位置（`@viewport` 同步） |
+| 点击结果复制、`Ctrl+Enter` | `pointer-area` / 键盘事件 → `Emit("copyLine", i)` |
 
-此组件（与 [json-tool](json-tool.md) 的 `<code-editor>` 倾向合并为一个）不属于 mygo-dsl 当前设计，需要先与 mygo-dsl 对齐（见 §13）。过渡方案：M3 初期用 `v-for` 渲染逐行 `<text-input>`（每行一个输入框、右侧一个只读 `<text>`），换行由 `Enter` 动作处理；功能完整但选择与复制跨行体验较差，`<line-sheet>` 就绪后切换。
-
+组件 ViewModel 约 100 行 Go，随插件打包；宿主不需要任何 calc 专用代码。依赖宿主提供的只有原语 `text-area`、`list`、`pointer-area` 和 `@viewport` 事件（见 [05](../05-plugin-ui.md#宿主原语内置组件)）。
 ## 9. 数据与同步
 
 ```sql
@@ -386,7 +384,7 @@ CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT);
 | 项 | 说明 |
 |---|---|
 | `math/big` 在 TinyGo 下的支持 | M2 开工前实测；不行则用标准 Go 构建或自写小型十进制库 |
-| `<line-sheet>` 组件 | 需要与 mygo-dsl 对齐；或先走过渡方案（逐行输入框） |
+| `text-area` 原语 | 需要与 mygo-dsl 对齐（`decorations`、`@viewport`、行号槽）；过渡方案：逐行 `text-input` + 右侧只读 `text`，行为完整但跨行选择体验较差 |
 | `features[].ui` | 清单支持功能级 `ui`（[03](../03-plugin-model.md)），宿主需实现 |
 | 快速计算的跨功能切换 | `open-pad` 能否在同一次交互里从 `quick` 切到 `pad` |
 | 汇率数据源 | 见 §11，未选定 |

@@ -17,6 +17,8 @@
 | [11-dev-mode.md](11-dev-mode.md) | **本地开发、测试与验证方案**：dev 模式、开发者控制台、模拟触发、假宿主、场景测试、`otp verify` | 插件作者、核心开发者 |
 | [12-local-dev-workflow.md](12-local-dev-workflow.md) | **界面与功能的本地开发、调试、测试**：native 后端与 IDE 断点、状态契约、UI 预览循环、后端矩阵测试 | 插件作者 |
 | [13-sync.md](13-sync.md) | **数据同步**：WebDAV（坚果云）/ S3（七牛云）/ Git（Gitee）、E2EE、冲突策略、插件参与方式 | 所有人 |
+| [14-sdk.md](14-sdk.md) | **插件 SDK（Go / TS）与 MVVM 编程模型**：ViewModel 约定、自动状态同步、组件 ViewModel、代码生成、TS(AssemblyScript) 的限制 | 插件作者 |
+| [15-sdk-languages.md](15-sdk-languages.md) | **多语言 SDK 规范**：与 mygo-dsl 的对照、命名与类型规则、各语言写法、一致性套件、Host API IDL、新语言接入 | 插件作者、SDK 作者 |
 | [plugins/calc-pad.md](plugins/calc-pad.md) | 官方插件设计：计算稿纸（逐行计算、变量、百分比、单位换算、快速计算） | 插件作者、核心开发者 |
 | [plugins/json-tool.md](plugins/json-tool.md) | 官方插件设计：JSON 工具（格式化、压缩、校验、转义、树视图、JSONPath） | 插件作者、核心开发者 |
 | [plugins/clipboard-history.md](plugins/clipboard-history.md) | 官方插件设计：剪贴板历史 | 插件作者、核心开发者 |

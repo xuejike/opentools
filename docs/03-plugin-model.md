@@ -66,7 +66,8 @@ my-plugin.otp
 | `features[]` | 是 | 功能列表，每个功能有 `code`（插件内唯一）、`explain` 和 `cmds` |
 | `features[].ui` | 否 | 功能级界面声明，格式同下方 `ui`，**覆盖插件级 `ui`**；一个插件的不同功能可用不同模式（如快速计算用 `list`、稿纸用 `dsl`），见 [calc-pad](plugins/calc-pad.md) |
 | `ui.mode` | 否 | `none`（默认，仅后台/即时执行）、`list`、`dsl` |
-| `ui.templates` / `ui.view` | `dsl` 必填 | 模板文件列表；默认打开的视图名（`<template name>`） |
+| `ui.templates` / `ui.view` | `dsl` 必填 | 模板文件列表（支持通配符，如 `ui/components/*.mgv`）；默认打开的视图名（`<template name>`）。模板里可用 `<component>` 声明本插件的组合组件，见 [05](05-plugin-ui.md#插件自定义组件) |
+| `ui.namespace` | 否 | 插件组件的命名空间，默认取插件 ID 最后一段；`^[a-z][a-z0-9]{1,15}$`，不能是保留字（`ot` `mgv` `host` `official` `plugin` `app`）；引用写法 `<ns:name>`，只在本插件内有效 |
 | `ui.state` / `ui.actions` | 否 | 声明状态键与动作名，供 `otp check` 在打包期校验模板里的名字，不影响运行 |
 | `sync` | 否 | 声明参与同步的表与 KV，见 [13](13-sync.md#6-插件如何参与同步)；表需使用 UUID/ULID 主键 |
 | `i18n` | 否 | 按语言覆盖 `name` 与 `features` 的 `explain` |

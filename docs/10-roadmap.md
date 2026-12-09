@@ -6,8 +6,8 @@
 |---|---|---|
 | M0 规划 | 文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、`Alt+Space`、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
-| M2 插件内核 | 官方 `calc-pad` 的快速计算与 `json-tool` 的快速处理（均为 `list` 模式，作为首批官方示例插件验证 ABI）、wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、**native 开发后端（管道传输、IDE 断点调试）、状态契约与 `otp gen`**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
-| M3 DSL 界面、同步核心与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history`、`calc-pad` 稿纸与 `json-tool` 工具窗口（需要 `<line-sheet>` / `<code-editor>` / `<json-tree>` 官方组件）、**同步引擎核心 + WebDAV（坚果云）+ 设置/插件列表同步 + 备份导入导出**（[13](13-sync.md)） | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
+| M2 插件内核 | 官方 `calc-pad` 的快速计算与 `json-tool` 的快速处理（均为 `list` 模式，作为首批官方示例插件验证 ABI）、wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK（MVVM 的 list 模式 ViewModel）、SDK 规范/一致性套件/Host API IDL（[15](15-sdk-languages.md)）、**native 开发后端（管道传输、IDE 断点调试）、状态契约与 `otp gen`**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
+| M3 DSL 界面、同步核心与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history`、`calc-pad` 稿纸与 `json-tool` 工具窗口（界面组件由插件自带，基于 `text-area` 等宿主原语）、**插件自定义组件**（`<component>`、命名空间 `<ns:name>`，仅当前插件可见，依赖 mygo-dsl 扩展）、**多语言 MVVM SDK**（Go 的 dsl ViewModel 与组件 ViewModel、Rust、TS(AS)，见 [14](14-sdk.md)、[15](15-sdk-languages.md)）、**同步引擎核心 + WebDAV（坚果云）+ 设置/插件列表同步 + 备份导入导出**（[13](13-sync.md)） | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
 | M4 生态 | **S3（七牛云）、Git（Gitee）同步后端与插件数据同步**、Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK | 第三方可发布并被用户安装插件 |
 | M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、同步的文件 blob / Git 历史整理 / 冲突记录界面 | 三平台发布 |
 
@@ -38,10 +38,17 @@
 6. 插件界面使用 mygo-dsl 的 `.mgv` 模板（Vue 风格），插件负责状态与逻辑，宿主负责渲染；列表搜索结果走原生 `list` 模式。
 7. 同步支持 WebDAV（推荐坚果云）、S3（推荐七牛云）、Git（推荐 Gitee 私有仓库）三种后端；每设备追加日志模型，不依赖锁与条件写；默认端到端加密。详见 [13](13-sync.md)。
 
+8. 插件可以**自带组件**（模板，可选配组件 ViewModel），范围限定为当前插件并带命名空间（引用写 `<ns:name>`）；宿主只提供原语，不再提供高层组件；不开放原生渲染代码的注册，不支持跨插件共享组件（组件库以源码包形式复制进插件）。详见 [05](05-plugin-ui.md#插件自定义组件)。
+9. 插件 SDK 采用 **MVVM 编程模型**（导出字段=状态、方法=动作、改字段自动更新），**与 mygo-dsl 的 ViewModel 约定对齐**；一级支持 Go、Rust、TypeScript（实际为 AssemblyScript 子集），其他语言可基于语言无关的规范与一致性套件接入；ABI 对作者不可见。详见 [14](14-sdk.md)、[15](15-sdk-languages.md)。
+
 ## 待定
 
-- `<code-editor>` / `<json-tree>` / `<line-sheet>` 官方组件的形态（是否合并）与 `features[].ui` 清单字段（M3，calc-pad 依赖）；`math/big` 在 TinyGo 下的支持（M2）。
+- `text-area` 原语（decorations / @viewport）的形态与 `features[].ui` 清单字段（M3，calc-pad、json-tool 依赖）；`math/big` 在 TinyGo 下的支持（M2）。
 - 管道协议帧格式与 wasm ABI 的共用 Schema（M2）。
 - TinyGo 的 `wasmexport` 最低版本与 `encoding/json` 可用范围（M2 验证）。
 - `state_set` 对大数组的局部更新协议（M3 实现时确认，见 05）。
 - 索引仓库的正式名称与镜像策略。
+- 插件自定义组件与新原语（`text-area` 等）需要 mygo-dsl 扩展，且与其“不做插槽”的非目标冲突（见 [05](05-plugin-ui.md#插件自定义组件)）；不被接受时的退路是只做 props + emits。
+- SDK 命名规则与 mygo-dsl 实际实现的逐条核对（其实现完成后，见 [15 §4](15-sdk-languages.md)）。
+- TS SDK 是否需要完整 TypeScript（需 JS 引擎）：当前为 AssemblyScript 子集，待你确认（[14 §13](14-sdk.md)）。
+- AssemblyScript 的闭包/装饰器可行性、TinyGo 的 goroutine/reflect（M2 验证）。

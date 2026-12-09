@@ -55,7 +55,9 @@ opentools/
 ├─ internal/
 │  ├─ shell/  ui/  core/  index/  store/  sync/
 │  └─ plugin/{host,api,pkg}
-├─ sdk/{go,rust,as}/     插件 SDK（as = AssemblyScript，可选）
+├─ sdk/{go,ts,rust}/     插件 SDK（MVVM 风格，见 14；ts = AssemblyScript 子集）
+├─ sdk/spec/             语言无关的 ViewModel 规范与一致性套件（见 15）
+├─ sdk/idl/              Host API 的机器可读描述 host.api.json（见 15）
 ├─ templates/            otp init 使用的项目模板（go、rust、as）
 ├─ plugins/              官方插件（clipboard-history、calc-pad、json-tool ……）
 ├─ examples/plugins/     示例插件（hello、translate、text-tool）

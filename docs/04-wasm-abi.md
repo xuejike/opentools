@@ -37,13 +37,28 @@
 | `timer` | `ot.timer` 到期 | `name` |
 | `window.shown` / `window.hidden` | 面板显示/隐藏 | 无 |
 
+## 组件实例
+
+插件自带的“有逻辑的组件”（[05](05-plugin-ui.md#插件自定义组件)）以实例形式存在，ABI 为此做了最小扩展，其余机制不变：
+
+| 项 | 说明 |
+|---|---|
+| 事件 `component.mount` | `{id, ns, name, key, props}`：该组件的一个实例首次出现，SDK 据此创建组件 ViewModel |
+| 事件 `component.props` | `{id, props}`：调用处的属性值变化（只传变化的键） |
+| 事件 `component.unmount` | `{id}`：实例不再渲染，SDK 释放 |
+| `action` / `change` 事件新增可选字段 `target` | 组件内部的点击、`v-model` 变更带上实例 `id`，SDK 路由到该实例；没有 `target` 即属于视图根 ViewModel |
+| 事件 `viewport` | `{target, from, to}`：`text-area` 的可见行范围（`@viewport`），用于按需计算着色 |
+| 导入方法 `ui.emit` | `call("ui.emit", {target, name, args})`：组件发出事件，宿主转投给**父级模板里对应的 `@事件`**（表现为父级的一个普通 `action` 事件） |
+| `state_set` 的 `target` | 补丁作用于该实例的本地状态子树 `$c/<id>` |
+
+没有 `target` 的事件与补丁与此前完全一致；不使用组件的插件不受影响。
 ## 导入（宿主实现，模块名 `opentools`）
 
 | 导入 | 签名 | 作用 |
 |---|---|---|
 | `call` | `(method_ptr, method_len, args_ptr, args_len) → handle: i64` | 通用宿主调用。方法名如 `"db.query"`，参数为 JSON |
 | `result` | `(handle: i64, buf_ptr, buf_cap) → n: i32` | 取回结果，见下 |
-| `state_set` | `(ptr, len)` | 提交状态补丁（JSON，`dsl` 模式） |
+| `state_set` | `(ptr, len)` | 提交状态补丁（JSON，`dsl` 模式）；补丁可带 `target`（组件实例 ID），不带则作用于视图根状态 |
 | `results` | `(ptr, len)` | 提交搜索结果列表（`list` 模式） |
 | `log` | `(level, ptr, len)` | 日志，进入宿主日志文件 |
 

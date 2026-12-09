@@ -111,7 +111,7 @@ CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT);  -- 设置：容量、忽略规则
 
 - 行背景（选中高亮）、序号徽标、预览文本由插件在 `state_set` 时算好（`rowBg` 使用宿主定义的主题 token 名，如 `"accent"`，由模板映射）。
 - 快捷键（`Shift+↑/↓`、`Ctrl+P`、`Ctrl+T`、`Del`）在模板的 `<shortcuts>` 里声明并映射到动作；快速粘贴的全局快捷键用 `ot.shortcut` 注册。
-- 设置页（容量、忽略规则、快捷键、语言）用 `tabs` + `<recorder>` 官方组件。
+- 设置页（容量、忽略规则、快捷键、语言）用 `tabs` + 插件自带的 `<cb:recorder>` 组件（基于原语 `key-capture`，约 40 行）。
 
 ## 对宿主与 mygo-dsl 的依赖
 
@@ -120,7 +120,7 @@ CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT);  -- 设置：容量、忽略规则
 | `clipboard.change` 事件、`ot.clipboard.writeFormats`、`readImage` 落盘 | 宿主 M3 |
 | `ot.shortcut`、`ot.system.paste`（含还原剪贴板选项）、`ot.app.foreground` | 宿主 M3 |
 | `ot.text.pinyin` / `match` | 宿主 M3 |
-| `<recorder>`、`<thumbnail>` 官方组件、`<shortcuts>` 块 | mygo-dsl + 宿主注册 |
+| 原语 `key-capture`、`image :handle`、`<shortcuts>` 块 | mygo-dsl + 宿主原语 |
 | 呼出面板显示在光标所在显示器、失焦隐藏 | 宿主 `ot.window.show`（复用启动器面板的行为） |
 
 ## 验收

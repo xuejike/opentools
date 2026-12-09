@@ -118,6 +118,12 @@
 
 插件不能读写远端，也接触不到同步口令与后端凭据。
 
+## ot.ui（组件，由 SDK 内部使用）
+
+| 方法 | 同步 | 说明 |
+|---|---|---|
+| `emit(target, name, args)` | 同步 | 组件向父级模板发出事件；业务代码通过 SDK 的 `Emit(...)` 使用，不直接调用 |
+
 ## SDK 形态
 
-SDK 以 `sdk/go`、`sdk/rust`、`sdk/as`（AssemblyScript，可选）提供：封装 `call`/`result` 的内存往返、`ot_alloc`/`ot_free`、异步 handle 到回调的映射、JSON 编解码。用法见 [08](08-plugin-development.md)。
+SDK 以 `sdk/go`、`sdk/ts`（AssemblyScript 子集）、`sdk/rust` 提供，**编程模型是 MVVM（见 [14](14-sdk.md)）**：封装 `call`/`result` 的内存往返、`ot_alloc`/`ot_free`、异步 handle 到回调的映射、JSON 编解码。用法见 [08](08-plugin-development.md)。

@@ -3,7 +3,7 @@
 格式化、压缩、校验、转义、排序键、树视图、JSONPath 查询。在主面板里粘贴 JSON 就能一键格式化并复制，也可以打开独立的工具窗口处理大文件。UI 设计稿见 `docs/UI.fig` 的“08 JSON 工具”页。
 
 - 形态：**前台 wasm 插件**，两个功能：快速处理（`list` 模式）、工具窗口（`dsl` 模式）。
-- 里程碑：快速处理 M2（与 calc-pad 的快速计算一起，作为 `list` 模式的官方示例），工具窗口 M3（依赖官方组件 `<code-editor>`、`<json-tree>`），JSONPath 过滤表达式、文件入口 M4。
+- 里程碑：快速处理 M2（与 calc-pad 的快速计算一起，作为 `list` 模式的官方示例），工具窗口 M3（依赖宿主原语 `text-area`、`list`，以及插件自带的组件 `<json:editor>`、`<json:tree>`），JSONPath 过滤表达式、文件入口 M4。
 - 隐私：JSON 里常含令牌、手机号等敏感数据，所以**默认不保存任何输入内容**（见 §9）。
 
 ## 1. 目标与非目标
@@ -269,11 +269,11 @@ type Actions interface {
     </row>
     <divider />
     <split grow="1">
-      <code-editor v-model="input" language="json" :error-line="errLine" :error-col="errCol" />
-      <code-editor v-if="view == 'text'" :value="output" language="json" read-only />
+      <json:editor v-model="input" :error-line="errLine" :error-col="errCol" />
+      <json:editor v-if="view == 'text'" :value="output" read-only />
       <column v-else>
         <row padding="6 10" gap="8"><text-input v-model="query" @submit="runQuery" :placeholder="'$.author.name'" /></row>
-        <json-tree grow="1" source="tree" @toggle="toggleNode" @copy-path="copyPath" />
+        <json:tree grow="1" source="tree" @toggle="toggleNode" @copy-path="copyPath" />
         <list-panel v-if="len(queryResult) > 0" source="queryResult" />
       </column>
     </split>
@@ -288,16 +288,21 @@ type Actions interface {
 </template>
 ```
 
-### 8.3 依赖的官方组件
+### 8.3 界面组件：插件自带，基于宿主原语
 
-| 组件 | 要求 |
+json-tool 的编辑器与树都是插件自己的组件（命名空间 `json`，只在本插件内可见，见 [05](../05-plugin-ui.md#插件自定义组件)）：
+
+| 组件 | 实现 |
 |---|---|
-| `<code-editor>` | 多行等宽编辑；行号；JSON 语法着色（宿主内置词法，`language="json"`）；错误行高亮与脱字符；括号匹配；折叠；只读模式；虚拟化（≥ 10 万行不卡）；`v-model` 全文；与 [calc-pad](calc-pad.md) 的 `<line-sheet>` 同属“多行等宽编辑器”，倾向**合并为一个组件**，`line-sheet` 作为 `results` 侧栏的可选模式（M3 前确定） |
-| `<json-tree>` | 渲染扁平的可见节点列表（缩进、展开箭头、键/值着色、类型徽标）；事件 `@toggle`、`@copy-path`、`@copy-node`；键盘上下左右展开折叠；虚拟化 |
-| `<split>`、`<segmented>`、`<toggle-button>`、`<menu-button>` | 通用布局与控件，属于 mygo-dsl 内置或官方组件的补充 |
+| `<json:editor>` | 原语 `text-area`（等宽、行号槽、虚拟化、只读开关）+ 着色：宿主上报 `@viewport(from, to)`，插件用 JSON 词法只对可见行（上下各预算 2 页）计算 `decorations` 回传；错误行/列用波浪下划线；括号匹配与折叠放 M4 |
+| `<json:tree>` | 原语 `list`（虚拟化）+ 缩进行组件；数据是插件推送的**扁平可见节点列表**（见 §8.1 的 `TreeNode`），展开/折叠由动作 `ToggleNode` 追加或删除子节点；无递归组件 |
+| 分栏、按钮组、分段控件 | 宿主原语 `split`、`button`、`segmented` |
 
-这些组件目前不在 mygo-dsl 设计里，需先对齐（见 §13）。过渡方案：M3 初期用不带语法着色的多行文本输入（等宽、行号）和手写的树列表（每行一个 `<row>`），功能完整，着色与折叠在 `<code-editor>` 就绪后补上。
+要点与风险：
 
+- 大文件着色依赖“上报可见范围 → 插件计算 → 回传”一次往返，首屏与快速滚动时可能先出现无着色文本再补上；应对与退路见 [05 的原语一节](../05-plugin-ui.md#宿主原语内置组件)。
+- 编辑器与树的 ViewModel 代码随插件打包（约 300 行 Go），宿主不需要 JSON 专用代码。
+- 若多个官方插件都要用同样的编辑器，可发布为组件库源码包（[05](../05-plugin-ui.md#组件复用组件库源码包m4)）按需复制，而不是让宿主内置。
 ## 9. 数据、隐私与权限
 
 | 项 | 做法 |
@@ -359,7 +364,7 @@ type Actions interface {
 
 | 项 | 说明 |
 |---|---|
-| `<code-editor>`、`<json-tree>`、`<split>` | 需要与 mygo-dsl 对齐；与 `<line-sheet>` 是否合并 |
+| `text-area`、`split` 原语 | 需要与 mygo-dsl 对齐；着色往返的延迟需实测（[05](../05-plugin-ui.md#宿主原语内置组件)） |
 | 大文件的处理时间 | 8 MB 在 wasm 下的格式化耗时需实测，决定是否需要分片 |
 | 宽松模式的边界 | JSON5 的子集范围（`NaN`、十六进制数字等）是否全部支持 |
 | 跨功能切换 | 快速处理里“在 JSON 工具中打开”与 calc-pad 的 `open-pad` 同一问题 |

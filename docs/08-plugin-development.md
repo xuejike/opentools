@@ -21,7 +21,7 @@
 | Rust | 最小、最快 | 最快 | 计算密集、对内存敏感的后台插件 | `wasm32-wasip1`，`cdylib` |
 | AssemblyScript（TS 语法子集） | 小 | 快 | 熟悉 TS 语法的前端开发者 | 不是完整 TS，无 npm 生态；无 native 后端，只能在 wasm 下调试；仅作可选 |
 
-选择流程：默认 Go（dev 用标准 Go 做 native 开发，发布可选 TinyGo 减小体积）；需要完整标准库或移植现有 Go 代码用标准 Go 的 wasm；追求极限资源或高频后台插件用 TinyGo/Rust；熟悉 TS 语法且逻辑简单可选 AssemblyScript。**不提供 JS/TS 运行时**（QuickJS 方案已否决，见 [12](12-local-dev-workflow.md#8-语言覆盖与取舍)）。
+选择流程：默认 Go（dev 用标准 Go 做 native 开发，发布可选 TinyGo 减小体积）；需要完整标准库或移植现有 Go 代码用标准 Go 的 wasm；追求极限资源或高频后台插件用 TinyGo/Rust；熟悉 TS 语法且逻辑简单可选 AssemblyScript。**TS SDK 实际是 AssemblyScript 子集，不是完整 TypeScript**（QuickJS 方案已否决，限制与待确认项见 [14 §10](14-sdk.md)）。
 
 ## 3. 环境与工具链
 
@@ -55,6 +55,7 @@ my-plugin/
 │  ├─ logic.go
 │  └─ logic_test.go
 ├─ ui/                   dsl 模式：模板与示例数据
+│  ├─ components/        插件自己的组合组件（<component>，命名空间见 05），随 templates 通配符加载
 │  ├─ main.mgv
 │  └─ mock.json          预览用示例值
 ├─ assets/               只读资源
@@ -64,6 +65,8 @@ my-plugin/
 约定：**把业务逻辑放进 `logic/`，宿主交互只出现在 `main.go`**。这样 90% 的代码不需要 wasm 就能测试。
 
 ## 5. 编程模型
+
+> **推荐使用 ViewModel 风格**（导出字段是状态、方法是动作、改字段界面自动更新），见 [14 插件 SDK](14-sdk.md)。下面的示例使用底层事件 API，是 SDK 的逃生口，两种风格可以混用。
 
 ### 5.1 事件驱动
 
@@ -270,6 +273,7 @@ otp sign my-plugin-0.1.0.otp --key ~/.otp/key
 
 ## 11. 最佳实践
 
+- **界面片段复用用组合组件**：重复出现的行、卡片抽成 `<component>`，在模板里写 `<ns:name>`；无逻辑的组件只靠 props 和 `emit`，需要本地状态时再配组件 ViewModel；数据显式通过 props 传入。宿主只提供原语，高层组件自己用原语搭，或用组件库源码包（M4）。见 [05](05-plugin-ui.md#插件自定义组件)。
 - **要同步就按同步的规则建表**：UUID/ULID 主键（`ot.app.newId()`）、真实 `DELETE`、不放本机特有数据，见 [13](13-sync.md#34-本地捕获变更对插件透明)。
 - **快**：搜索路径每次按键都会调用，处理函数 1 ms 级返回；用 `ot.text.match` 让宿主做匹配排序；列表只返回前 50 项。
 - **省**：状态补丁只发变化的键；大列表分页；不要在内存里缓存全部历史，查询交给 SQLite。
@@ -305,5 +309,6 @@ uTools 插件无法直接运行；下表给出 API 对应关系，供作者改�
 | Go/TinyGo SDK、`otp init/dev/check/build/pack`、`hello`（list）示例 | M2 |
 | `ottest`、`otp test --wasm`、`text-tool`、`translate` 示例 | M2 |
 | `dsl` 模板示例（todo）、官方 `clipboard-history` | M3 |
+| MVVM SDK（Go：list/dsl ViewModel、组件 ViewModel）、规范与一致性套件、Rust / TS（AS）SDK，见 [14 §12](14-sdk.md)、[15 §14](15-sdk-languages.md) | M2 / M3 / M4 |
 | native 开发后端、`otp gen`、`otp dev` 断点调试（详见 [12](12-local-dev-workflow.md)） | M2 |
-| Rust / AssemblyScript SDK、`otp sign/publish` | M4 |
+| TS（AssemblyScript）SDK、Rust SDK、`otp sign/publish` | M4 |
