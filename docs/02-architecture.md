@@ -57,7 +57,7 @@ opentools/
 │  └─ plugin/{host,api,pkg}
 ├─ sdk/{go,rust,as}/     插件 SDK（as = AssemblyScript，可选）
 ├─ templates/            otp init 使用的项目模板（go、rust、as）
-├─ plugins/              官方插件（clipboard-history、calc-pad ……）
+├─ plugins/              官方插件（clipboard-history、calc-pad、json-tool ……）
 ├─ examples/plugins/     示例插件（hello、translate、text-tool）
 ├─ docs/                 设计与开发文档
 ├─ mygo.json             MyGo 应用配置

@@ -67,7 +67,7 @@ mygo-dsl 的 ViewModel 是 Go 结构体，靠反射绑定；wasm 插件没有 Go
 | `<recorder>` | 热键录制框，事件 `@done(acc)` | M3 |
 | `<thumbnail>` | 显示由插件存放的位图（属性 `:handle`、`size`） | M3 |
 | `<line-sheet>` | 逐行结果的多行等宽编辑器（左输入、右结果、错误下划线、500 行虚拟化），供 [calc-pad](plugins/calc-pad.md) 使用 | M3 |
-| `<markdown>` | 只读 Markdown 渲染 | M4 |
+| `<code-editor>` | 多行等宽代码编辑器：行号、语法着色（`language=\
 
 官方组件通过 mygo-dsl 的全局 `dsl.Register` 在宿主 `init()` 注册；插件模板用 `WithoutGlobals()` 加载并只开放白名单组件，插件不能引入新组件。
 

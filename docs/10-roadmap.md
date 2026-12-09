@@ -6,8 +6,8 @@
 |---|---|---|
 | M0 规划 | 文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、`Alt+Space`、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
-| M2 插件内核 | 官方 `calc-pad` 的快速计算（`list` 模式，作为首个官方示例插件验证 ABI）、wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、**native 开发后端（管道传输、IDE 断点调试）、状态契约与 `otp gen`**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
-| M3 DSL 界面、同步核心与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history` 与 `calc-pad` 稿纸（需要 `<line-sheet>` 官方组件）、**同步引擎核心 + WebDAV（坚果云）+ 设置/插件列表同步 + 备份导入导出**（[13](13-sync.md)） | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
+| M2 插件内核 | 官方 `calc-pad` 的快速计算与 `json-tool` 的快速处理（均为 `list` 模式，作为首批官方示例插件验证 ABI）、wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、**native 开发后端（管道传输、IDE 断点调试）、状态契约与 `otp gen`**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
+| M3 DSL 界面、同步核心与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history`、`calc-pad` 稿纸与 `json-tool` 工具窗口（需要 `<line-sheet>` / `<code-editor>` / `<json-tree>` 官方组件）、**同步引擎核心 + WebDAV（坚果云）+ 设置/插件列表同步 + 备份导入导出**（[13](13-sync.md)） | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
 | M4 生态 | **S3（七牛云）、Git（Gitee）同步后端与插件数据同步**、Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK | 第三方可发布并被用户安装插件 |
 | M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、同步的文件 blob / Git 历史整理 / 冲突记录界面 | 三平台发布 |
 
@@ -40,7 +40,7 @@
 
 ## 待定
 
-- `<line-sheet>` 官方组件的形态与 `features[].ui` 清单字段（M3，calc-pad 依赖）；`math/big` 在 TinyGo 下的支持（M2）。
+- `<code-editor>` / `<json-tree>` / `<line-sheet>` 官方组件的形态（是否合并）与 `features[].ui` 清单字段（M3，calc-pad 依赖）；`math/big` 在 TinyGo 下的支持（M2）。
 - 管道协议帧格式与 wasm ABI 的共用 Schema（M2）。
 - TinyGo 的 `wasmexport` 最低版本与 `encoding/json` 可用范围（M2 验证）。
 - `state_set` 对大数组的局部更新协议（M3 实现时确认，见 05）。
