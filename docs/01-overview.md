@@ -14,7 +14,7 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 ## 非目标
 
 - 不兼容 uTools 现有插件（它们依赖 Electron/Node）。迁移指南见 [08 §12](08-plugin-development.md)。
-- 不做账号体系、云同步服务（后续可选，数据层预留导出接口）。
+- 不做账号体系、不自建云同步服务：同步使用用户自己的 WebDAV / S3 / Git 存储，端到端加密（[13](13-sync.md)）。
 - 首版不内置 WebView 插件界面（可选能力，默认关闭）。
 
 ## 资源预算（验收指标）
@@ -44,4 +44,4 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 | 插件界面 | `.mgv` 声明式模板（mygo-dsl，Vue 风格），由宿主渲染 | M3 |
 | 剪贴板历史 | **官方 wasm 插件**（后台常驻 + DSL 界面），移植 openDitto 逻辑，不内置在主程序 | M3 |
 | 截图、取色、OCR | 官方插件，视平台能力 | M5 |
-| 数据同步 | 导出/导入 + WebDAV（可选） | M5 |
+| 数据同步 | 端到端加密同步：WebDAV（推荐坚果云）、S3（推荐七牛云）、Git（推荐 Gitee 私有仓库），详见 [13](13-sync.md) | M3 / M4 |

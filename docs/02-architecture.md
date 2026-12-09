@@ -15,7 +15,8 @@
 │   ├ host/  wazero 运行时封装：实例池、内存/CPU 限额、调用调度             │
 │   ├ api/   宿主函数实现（clipboard、fs、net、db、notify、window…）        │
 │   └ pkg/   .otp 包解析、签名校验、市场索引                               │
-│ store/   配置、每插件 SQLite 文件管理                                    │
+│ store/   配置、每插件 SQLite 文件管理（带 HLC 与变更 outbox）             │
+│ sync/    同步引擎：日志/快照/加密/调度；remote/{webdav,s3,git}          │
 └──────────────────────────────────────────────────────────────────────────┘
         ▲ wasm（逻辑 + 状态）。.mgv 模板由宿主渲染，插件不绘制任何像素
    ┌────┴──────┬────────────┬──────────────────────────────┐
@@ -52,7 +53,7 @@ opentools/
 ├─ cmd/opentools/        主程序入口
 ├─ cmd/otp/              插件 CLI：init / dev / check / test / build / pack / sign / publish
 ├─ internal/
-│  ├─ shell/  ui/  core/  index/  store/
+│  ├─ shell/  ui/  core/  index/  store/  sync/
 │  └─ plugin/{host,api,pkg}
 ├─ sdk/{go,rust,as}/     插件 SDK（as = AssemblyScript，可选）
 ├─ templates/            otp init 使用的项目模板（go、rust、as）

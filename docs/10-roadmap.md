@@ -7,9 +7,9 @@
 | M0 规划 | 文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、`Alt+Space`、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
 | M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、**native 开发后端（管道传输、IDE 断点调试）、状态契约与 `otp gen`**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
-| M3 DSL 界面与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history` 插件 | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
-| M4 生态 | Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK | 第三方可发布并被用户安装插件 |
-| M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、WebDAV 同步 | 三平台发布 |
+| M3 DSL 界面、同步核心与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history` 插件、**同步引擎核心 + WebDAV（坚果云）+ 设置/插件列表同步 + 备份导入导出**（[13](13-sync.md)） | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
+| M4 生态 | **S3（七牛云）、Git（Gitee）同步后端与插件数据同步**、Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK | 第三方可发布并被用户安装插件 |
+| M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、同步的文件 blob / Git 历史整理 / 冲突记录界面 | 三平台发布 |
 
 ## 风险与对策
 
@@ -36,6 +36,7 @@
 4. 插件市场使用 Git 索引仓库（索引文件 + 包哈希 + 签名，通过 PR 收录）。
 5. 项目协议：MIT。
 6. 插件界面使用 mygo-dsl 的 `.mgv` 模板（Vue 风格），插件负责状态与逻辑，宿主负责渲染；列表搜索结果走原生 `list` 模式。
+7. 同步支持 WebDAV（推荐坚果云）、S3（推荐七牛云）、Git（推荐 Gitee 私有仓库）三种后端；每设备追加日志模型，不依赖锁与条件写；默认端到端加密。详见 [13](13-sync.md)。
 
 ## 待定
 

@@ -67,6 +67,7 @@ my-plugin.otp
 | `ui.mode` | 否 | `none`（默认，仅后台/即时执行）、`list`、`dsl` |
 | `ui.templates` / `ui.view` | `dsl` 必填 | 模板文件列表；默认打开的视图名（`<template name>`） |
 | `ui.state` / `ui.actions` | 否 | 声明状态键与动作名，供 `otp check` 在打包期校验模板里的名字，不影响运行 |
+| `sync` | 否 | 声明参与同步的表与 KV，见 [13](13-sync.md#6-插件如何参与同步)；表需使用 UUID/ULID 主键 |
 | `i18n` | 否 | 按语言覆盖 `name` 与 `features` 的 `explain` |
 
 ## 指令类型
