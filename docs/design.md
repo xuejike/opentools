@@ -245,10 +245,10 @@ opentools/
 | 全局快捷键与其他启动器冲突 | 默认 `Alt+Space` 可改；注册失败给出提示（MyGo 文档已有范式） |
 | 无 Component Model | ABI 版本号 `apiVersion`；待 wazero 支持后迁移，保留向后兼容层 |
 
-## 11. 待确认的决策
+## 11. 已确认的决策
 
-1. 默认全局快捷键：`Alt+Space`（与 PowerToys Run / Raycast 冲突）还是 `Alt+Shift+Space`？
-2. 数据层：bbolt 够用，还是一开始就用 SQLite（便于文件索引与剪贴板历史）？
-3. 剪贴板历史是否直接复用 openDitto 内核作为内置插件？
-4. 插件市场：纯 GitHub 索引仓库，还是自建站点？
-5. 项目协议：MIT 还是 Apache-2.0（后者含专利授权）？
+1. 默认全局快捷键 `Alt+Space`，用户可改；注册失败时提示。
+2. 数据层使用 SQLite。
+3. 首版不做剪贴板功能（历史、`ot.clipboard` 与对应权限均暂缓）。
+4. 插件市场使用 Git 索引仓库（索引文件 + 包哈希 + 签名，通过 PR 收录）。
+5. 项目协议：MIT（未提出异议，沿用）。
