@@ -8,7 +8,7 @@
 |---|---|
 | 5 分钟跑通第一个插件 | `otp init` 生成可运行模板，`otp dev` 一条命令热重载 |
 | 业务逻辑可脱离宿主测试 | SDK 把宿主接口抽象为 `Host`，逻辑可在原生环境 `go test` / `cargo test` |
-| 打包期发现错误 | `otp check` 校验清单、模板名字、权限、体积 |
+| 打包期发现错误 | `otp check` 校验清单、模板名字、权限、体积；`otp verify` 发布前总验证 |
 | 多语言 | Go、TinyGo、Rust、AssemblyScript，M4 起支持 JS（QuickJS 运行时，免编译） |
 | 发布流程自动化 | `otp pack` → `otp sign` → `otp publish`，配套 GitHub Actions 模板 |
 
@@ -31,9 +31,12 @@
 | 命令 | 作用 |
 |---|---|
 | `otp init [-t tinygo\|go\|rust\|ts] [--ui none\|list\|dsl] <dir>` | 生成项目模板 |
-| `otp dev [dir]` | 开发模式：启动宿主加载目录里的插件，监听变更并热重载 |
+| `otp dev [dir]` | 开发模式：附着到运行中的宿主（或 `--standalone` 独立实例）加载目录，监听变更并热重载，详见 [11](11-dev-mode.md) |
+| `otp emit <kind> ...` | 向 dev 插件模拟触发：enter、search、action、change、clipboard、shortcut、timer 等 |
 | `otp check [dir]` | 静态校验（见 §7） |
-| `otp test [--wasm]` | 运行测试；`--wasm` 用真实 wasm 与宿主测试夹具跑集成测试 |
+| `otp test` | 运行测试：原生单元与处理器测试 + 场景测试（真实 wasm + headless 宿主夹具）；`--unit` / `--scenario` 只跑一类 |
+| `otp verify` / `otp bench` | 发布前验证（检查、测试、权限审计、性能预算、干净安装、升级、压力）；性能详情 |
+| `otp install <pkg>` / `otp uninstall <id>` / `otp list` | 本地侧载、卸载、列出已安装插件 |
 | `otp build [--release]` | 编译 wasm；`--release` 开启体积优化（如 `wasm-opt -Oz`，若已安装） |
 | `otp pack` | 生成 `.otp` 包 |
 | `otp key gen` / `otp sign <pkg>` | 生成 ed25519 密钥；对包签名 |
@@ -208,12 +211,14 @@ ot.OnEvent("clipboard.change", func(ev ot.ClipboardChange) error {
 
 ## 8. 测试
 
+> 完整方案（场景文件格式、录制、快照、故障注入、`otp verify`）见 [11 本地开发、测试与验证方案](11-dev-mode.md)，本节为摘要。
+
 | 层级 | 工具 | 覆盖 |
 |---|---|---|
 | 单元 | 原生 `go test` / `cargo test` | `logic/` 纯逻辑，不需要 wasm |
 | 处理器 | SDK 的 `ottest` 假宿主 | 在原生环境里调用 `OnEnter/OnSearch/OnAction`，断言 `Results`、`State`、对 `ot.*` 的调用；可注入网络响应、时钟、剪贴板内容 |
-| 集成 | `otp test --wasm` | 真实 `plugin.wasm` + wazero + 宿主测试夹具（内存 SQLite、假网络），验证导出/导入、权限拒绝、超时与内存限制 |
-| 界面 | `otp dev --preview` / 预览库 | 用 `ui/mock.json` 看 `.mgv` 布局；后续可加截图对比 |
+| 集成（场景） | `otp test` | 真实 `plugin.wasm` + wazero + 宿主测试夹具（内存 SQLite、假网络），验证导出/导入、权限拒绝、超时与内存限制 |
+| 界面 | `otp dev` 内置预览库 | 用 `ui/mock.json` 看 `.mgv` 布局；后续可加截图对比 |
 
 `ottest` 示例：
 
@@ -227,6 +232,8 @@ func TestSearch(t *testing.T) {
 ```
 
 ## 9. 开发与调试
+
+> 开发者控制台、模拟触发、假宿主能力、热重载规则的完整说明见 [11](11-dev-mode.md)，本节为摘要。
 
 **开发模式**：`otp dev` 启动宿主（`opentools --dev-plugin <dir>`），直接加载目录而非 `.otp` 包，开发模式下自动授予 manifest 声明的权限，窗口顶部显示“开发中”标记。
 

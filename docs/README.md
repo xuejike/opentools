@@ -14,6 +14,7 @@
 | [08-plugin-development.md](08-plugin-development.md) | **插件开发方案**：语言选型、`otp` 工具链、开发/测试/调试/发布流程、最佳实践 | 插件作者 |
 | [09-marketplace.md](09-marketplace.md) | 插件市场：Git 索引仓库、收录流程、更新机制 | 插件作者、维护者 |
 | [10-roadmap.md](10-roadmap.md) | 路线图、风险与对策、已确认的决策 | 所有人 |
+| [11-dev-mode.md](11-dev-mode.md) | **本地开发、测试与验证方案**：dev 模式、开发者控制台、模拟触发、假宿主、场景测试、`otp verify` | 插件作者、核心开发者 |
 | [plugins/clipboard-history.md](plugins/clipboard-history.md) | 官方插件设计：剪贴板历史 | 插件作者、核心开发者 |
 
 ## 术语

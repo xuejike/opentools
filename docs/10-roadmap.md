@@ -6,9 +6,9 @@
 |---|---|---|
 | M0 规划 | 文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、`Alt+Space`、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
-| M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、`otp init/dev/check/build/pack`、`ottest`、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
-| M3 DSL 界面与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、官方 `clipboard-history` 插件 | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
-| M4 生态 | Git 索引市场、`otp sign/publish`、签名校验、Rust/AssemblyScript SDK、QuickJS 运行时 + `utools` 兼容垫片 | 第三方可发布并被用户安装插件 |
+| M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
+| M3 DSL 界面与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history` 插件 | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
+| M4 生态 | Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK、QuickJS 运行时 + `utools` 兼容垫片 | 第三方可发布并被用户安装插件 |
 | M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、WebDAV 同步 | 三平台发布 |
 
 ## 风险与对策
