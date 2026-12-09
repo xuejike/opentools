@@ -64,6 +64,7 @@ my-plugin.otp
 | `background.events` | 否 | 需要常驻并订阅的宿主事件，见下文生命周期 |
 | `permissions` | 否 | 申请的权限，见 [07](07-security.md) |
 | `features[]` | 是 | 功能列表，每个功能有 `code`（插件内唯一）、`explain` 和 `cmds` |
+| `features[].ui` | 否 | 功能级界面声明，格式同下方 `ui`，**覆盖插件级 `ui`**；一个插件的不同功能可用不同模式（如快速计算用 `list`、稿纸用 `dsl`），见 [calc-pad](plugins/calc-pad.md) |
 | `ui.mode` | 否 | `none`（默认，仅后台/即时执行）、`list`、`dsl` |
 | `ui.templates` / `ui.view` | `dsl` 必填 | 模板文件列表；默认打开的视图名（`<template name>`） |
 | `ui.state` / `ui.actions` | 否 | 声明状态键与动作名，供 `otp check` 在打包期校验模板里的名字，不影响运行 |

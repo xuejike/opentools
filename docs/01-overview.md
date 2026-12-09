@@ -43,5 +43,6 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 | 独立数据库 `utools.db` | 每插件独立 SQLite 文件（KV + SQL） | M2 |
 | 插件界面 | `.mgv` 声明式模板（mygo-dsl，Vue 风格），由宿主渲染 | M3 |
 | 剪贴板历史 | **官方 wasm 插件**（后台常驻 + DSL 界面），移植 openDitto 逻辑，不内置在主程序 | M3 |
+| 计算 | **官方 wasm 插件**：计算稿纸（快速计算 + 逐行稿纸），见 [plugins/calc-pad.md](plugins/calc-pad.md) | M2 / M3 |
 | 截图、取色、OCR | 官方插件，视平台能力 | M5 |
 | 数据同步 | 端到端加密同步：WebDAV（推荐坚果云）、S3（推荐七牛云）、Git（推荐 Gitee 私有仓库），详见 [13](13-sync.md) | M3 / M4 |
