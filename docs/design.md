@@ -42,7 +42,7 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 | 插件市场 | GitHub 索引仓库 + 签名包 | M4 |
 | 内置 API（`utools.*`） | 宿主函数（`ot.*`），见 §6 | M2 |
 | 独立数据库 `utools.db` | 每插件命名空间 KV | M2 |
-| 剪贴板历史 | 暂不做（已决策，后续再评估） | - |
+| 剪贴板历史 | 内置原生模块（Go 实现，非 wasm），复用 openDitto 的采集/搜索/拼音逻辑，历史存 SQLite | M3 |
 | 截图、取色、OCR | 内置插件，视平台能力 | M5 |
 | 数据同步 | 导出/导入 + WebDAV（可选） | M5 |
 
@@ -175,7 +175,7 @@ my-plugin.otp
 
 | 权限 | 含义 |
 |---|---|
-| `clipboard.read` / `clipboard.write` | 读写剪贴板（暂缓，随剪贴板功能一起做） |
+| `clipboard.read` / `clipboard.write` | 读写剪贴板（M3 随剪贴板功能提供） |
 | `fs:<scope>` | 仅限用户选择的目录，通过 WASI 预打开挂载 |
 | `net:<host>` | 仅允许访问列出的域名，宿主侧代发请求 |
 | `shell` | 启动外部程序（高危，单独提示） |
@@ -190,7 +190,7 @@ my-plugin.otp
 | 命名空间 | 方法 |
 |---|---|
 | `ot.window` | `hide()` `setHeight(n)` `setSubInput(placeholder)` |
-| `ot.clipboard`（暂缓） | `readText()` `writeText(s)` `readFiles()` `readImage()` |
+| `ot.clipboard` | `readText()` `writeText(s)` `readFiles()` `readImage()` |
 | `ot.db` | `get(k)` `put(k,v)` `del(k)` `list(prefix)` |
 | `ot.fs` | `read(path)` `write(path,data)` `list(dir)`（受 scope 限制） |
 | `ot.net` | `fetch({url, method, headers, body})` |
@@ -230,7 +230,7 @@ opentools/
 | M0 规划 | 本文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、全局快捷键、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
 | M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、KV、Go SDK、`otp` CLI | 示例插件运行；空闲卸载生效 |
-| M3 视图与内置插件 | 声明式 `view`、权限 UI | 复杂交互插件可用 |
+| M3 视图与内置插件 | 声明式 `view`、剪贴板历史（内置原生模块）、`ot.clipboard` 与权限 UI | 复杂交互插件可用 |
 | M4 生态 | 插件市场、签名、Rust/TS SDK、内置 QuickJS 运行时 + `utools` 兼容垫片 | 第三方可发布插件 |
 | M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、WebDAV 同步 | 三平台发布 |
 
@@ -249,6 +249,6 @@ opentools/
 
 1. 默认全局快捷键 `Alt+Space`，用户可改；注册失败时提示。
 2. 数据层使用 SQLite。
-3. 首版不做剪贴板功能（历史、`ot.clipboard` 与对应权限均暂缓）。
+3. 做剪贴板功能（M3）：作为内置原生模块，复用 openDitto 核心（采集、拼音搜索、标签、忽略规则）；需先把 openDitto 的 `internal/core`、`internal/storage` 抽成可导入的公共包。插件侧同步提供 `ot.clipboard` 与对应权限。
 4. 插件市场使用 Git 索引仓库（索引文件 + 包哈希 + 签名，通过 PR 收录）。
 5. 项目协议：MIT（未提出异议，沿用）。
