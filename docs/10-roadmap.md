@@ -1,0 +1,44 @@
+# 10 路线图、风险与决策
+
+## 路线图
+
+| 里程碑 | 内容 | 验收 |
+|---|---|---|
+| M0 规划 | 文档、仓库、协议、CI 骨架 | 文档评审通过 |
+| M1 启动器 | 托盘、`Alt+Space`、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
+| M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、`otp init/dev/check/build/pack`、`ottest`、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
+| M3 DSL 界面与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、官方 `clipboard-history` 插件 | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
+| M4 生态 | Git 索引市场、`otp sign/publish`、签名校验、Rust/AssemblyScript SDK、QuickJS 运行时 + `utools` 兼容垫片 | 第三方可发布并被用户安装插件 |
+| M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、WebDAV 同步 | 三平台发布 |
+
+## 风险与对策
+
+| 风险 | 对策 |
+|---|---|
+| MyGo 版本较新，API 可能变动 | `shell/` 薄封装；锁定版本；及时反馈上游 |
+| Go 编译的 wasm 体积大（数 MB）、启动慢 | 推荐 TinyGo / Rust；wazero 编译缓存；SDK 默认模板用 TinyGo |
+| TinyGo 对 `wasmexport` 与标准库支持有限 | M2 开工前验证最低版本并写入文档；SDK 自带轻量 JSON；标准 Go 作为备选 |
+| wasm 内无线程，长任务卡顿 | 异步宿主调用；单次调用超时；后台任务由宿主调度 |
+| JS 开发者门槛 | M4 提供 QuickJS-in-wasm 运行时，JS 插件无需自行编译 wasm |
+| 全局快捷键与其他启动器冲突 | 默认 `Alt+Space` 可改；注册失败给出提示（MyGo 文档已有范式） |
+| mygo-dsl 仍在开发，扩展点（动态 ViewModel、通用变更钩子）可能不匹配 | M3 前对齐 [05](05-plugin-ui.md) 的需求表；必要时由 openTools 贡献到 mygo-dsl；过渡方案见 05 |
+| 后台常驻插件吃内存、读取敏感内容 | 单独授权与提示；内存上限与超限终止；保密内容不投递；事件驱动无轮询 |
+| wasm 内处理图片/大文本剪贴板内存压力 | 事件只带摘要，正文按需读取；大对象落盘由宿主管理，插件只拿路径句柄 |
+| 恶意插件 / 供应链攻击 | 签名 + 哈希 + 权限变更审核 + 撤下机制（[07](07-security.md)、[09](09-marketplace.md)） |
+| 无 Component Model | ABI 版本号 `apiVersion`；待 wazero 支持后迁移，保留向后兼容层 |
+| SQLite 纯 Go 驱动内存/体积偏大 | M1 基准测量；超预算评估 MyGo 官方 SQLite 插件或精简构建 |
+
+## 已确认的决策
+
+1. 默认全局快捷键 `Alt+Space`，用户可改；注册失败时提示。
+2. 数据层使用 SQLite（宿主配置与索引；每个插件独立的 SQLite 文件）。
+3. 剪贴板功能由**插件**提供（官方 `clipboard-history` wasm 插件，M3），不内置在主程序；宿主只提供 `ot.clipboard`、`clipboard.change` 事件、`ot.shortcut`、`ot.text.pinyin` 等通用能力和后台插件机制。openDitto 的逻辑移植到插件中。
+4. 插件市场使用 Git 索引仓库（索引文件 + 包哈希 + 签名，通过 PR 收录）。
+5. 项目协议：MIT。
+6. 插件界面使用 mygo-dsl 的 `.mgv` 模板（Vue 风格），插件负责状态与逻辑，宿主负责渲染；列表搜索结果走原生 `list` 模式。
+
+## 待定
+
+- TinyGo 的 `wasmexport` 最低版本与 `encoding/json` 可用范围（M2 验证）。
+- `state_set` 对大数组的局部更新协议（M3 实现时确认，见 05）。
+- 索引仓库的正式名称与镜像策略。

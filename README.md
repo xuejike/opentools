@@ -11,7 +11,10 @@
 
 ## 文档
 
-- [总体设计方案](docs/design.md)：架构、插件模型、WASM ABI、权限、路线图
+- [文档索引](docs/README.md)
+  - [概述](docs/01-overview.md) · [架构](docs/02-architecture.md) · [插件模型](docs/03-plugin-model.md) · [WASM ABI](docs/04-wasm-abi.md)
+  - [插件界面](docs/05-plugin-ui.md) · [宿主 API](docs/06-host-api.md) · [安全](docs/07-security.md)
+  - **[插件开发方案](docs/08-plugin-development.md)** · [插件市场](docs/09-marketplace.md) · [路线图与决策](docs/10-roadmap.md)
 
 ## 路线图
 
@@ -25,7 +28,7 @@
 
 ## 参与
 
-欢迎通过 Issue 讨论设计（决策记录见 [已确认的决策](docs/design.md#11-已确认的决策)）。
+欢迎通过 Issue 讨论设计（决策记录见 [已确认的决策](docs/10-roadmap.md#已确认的决策)）。
 
 ## 协议
 
