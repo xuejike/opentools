@@ -58,7 +58,7 @@
 |---|---|---|
 | `pinyin(s)` | 同步 | 返回 `{full, initials}`（全拼与首字母），供插件做拼音搜索 |
 | `match(query, candidates)` | 同步 | 宿主侧的模糊/拼音匹配并排序，返回索引与分数 |
-| `formatDate(ts, pattern)` / `formatNumber(n, opts)` | 同步 | 本地化日期与数字格式化（JS 运行时没有 `Intl`，其他语言也可用） |
+| `formatDate(ts, pattern)` / `formatNumber(n, opts)` | 同步 | 本地化日期与数字格式化（TinyGo 等环境的标准库本地化支持有限，由宿主统一提供） |
 
 ## ot.db（插件私有 SQLite）
 
@@ -110,4 +110,4 @@
 
 ## SDK 形态
 
-SDK 以 `sdk/go`、`sdk/rust`、`sdk/ts`（AssemblyScript）提供：封装 `call`/`result` 的内存往返、`ot_alloc`/`ot_free`、异步 handle 到回调的映射、JSON 编解码。用法见 [08](08-plugin-development.md)。
+SDK 以 `sdk/go`、`sdk/rust`、`sdk/as`（AssemblyScript，可选）提供：封装 `call`/`result` 的内存往返、`ot_alloc`/`ot_free`、异步 handle 到回调的映射、JSON 编解码。用法见 [08](08-plugin-development.md)。

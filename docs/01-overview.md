@@ -13,7 +13,7 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 
 ## 非目标
 
-- 不兼容 uTools 现有插件（它们依赖 Electron/Node）。后续可提供 JS 垫片降低迁移成本（见 [路线图](10-roadmap.md) M4）。
+- 不兼容 uTools 现有插件（它们依赖 Electron/Node）。迁移指南见 [08 §12](08-plugin-development.md)。
 - 不做账号体系、云同步服务（后续可选，数据层预留导出接口）。
 - 首版不内置 WebView 插件界面（可选能力，默认关闭）。
 

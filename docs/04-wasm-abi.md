@@ -8,9 +8,8 @@
 - Go 1.24+：`GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared`，用 `//go:wasmexport` 标注导出。
 - TinyGo：`-target=wasip1 -buildmode=c-shared`（需版本支持 `wasmexport`，M2 开工前核实并记录最低版本）。
 - Rust：`wasm32-wasip1`，`crate-type = ["cdylib"]`，导出用 `#[unsafe(no_mangle)] pub extern "C" fn`。
-- AssemblyScript：`export function` 直接导出。
-
-> TS/JS 插件不直接实现下列导出：它们由宿主内置的 `ot-js` 运行时（一个同样遵守本 ABI 的 wasm 模块）实现，运行时再把事件转给 JS 处理器，见 [12](12-ts-development.md)。
+- AssemblyScript（可选）：`export function` 直接导出。
+- dev 时的 native 后端不走本 ABI 的导入/导出，而是用同源消息的管道传输，见 [12](12-local-dev-workflow.md)。
 
 ## 导出（插件实现，宿主调用）
 

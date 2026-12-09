@@ -19,7 +19,7 @@
 └──────────────────────────────────────────────────────────────────────────┘
         ▲ wasm（逻辑 + 状态）。.mgv 模板由宿主渲染，插件不绘制任何像素
    ┌────┴──────┬────────────┬──────────────────────────────┐
-   │ 插件 A     │ 插件 B      │ ot-js 运行时（QuickJS-in-wasm，M2）│
+   │ 插件 A     │ 插件 B      │ 官方插件（clipboard-history …）│
    └───────────┴────────────┴──────────────────────────────┘
 ```
 
@@ -54,8 +54,8 @@ opentools/
 ├─ internal/
 │  ├─ shell/  ui/  core/  index/  store/
 │  └─ plugin/{host,api,pkg}
-├─ sdk/{go,rust,ts}/     插件 SDK
-├─ templates/            otp init 使用的项目模板（go、tinygo、rust、ts）
+├─ sdk/{go,rust,as}/     插件 SDK（as = AssemblyScript，可选）
+├─ templates/            otp init 使用的项目模板（go、rust、as）
 ├─ plugins/              官方插件（clipboard-history ……）
 ├─ examples/plugins/     示例插件（hello、translate、text-tool）
 ├─ docs/                 设计与开发文档

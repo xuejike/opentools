@@ -6,9 +6,9 @@
 |---|---|---|
 | M0 规划 | 文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、`Alt+Space`、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
-| M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、**`ot-js` 运行时与 TS SDK（`list` 模式、`otp init -t ts`、内置 esbuild）**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
+| M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、`ot.db`（KV+SQL）、Go/TinyGo SDK、**native 开发后端（管道传输、IDE 断点调试）、状态契约与 `otp gen`**、`otp init/dev/emit/check/test/build/pack`、dev 模式（附着/独立/headless、假宿主、故障注入）、`ottest` 与场景测试、示例插件 | 示例插件运行；空闲卸载、权限拒绝、超时与内存限制生效 |
 | M3 DSL 界面与剪贴板插件 | `dsl` 模式（对接 mygo-dsl）、后台插件与事件、`ot.clipboard` / `ot.shortcut` / `ot.timer` / `ot.text`、权限 UI、开发者控制台与会话录制、官方 `clipboard-history` 插件 | 剪贴板历史作为插件完整可用，且不改主程序；后台插件内存 ≤ 32 MB |
-| M4 生态 | Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK、`utools` 兼容垫片（基于 JS 运行时） | 第三方可发布并被用户安装插件 |
+| M4 生态 | Git 索引市场、`otp sign/publish/install/verify`、签名校验、Rust/AssemblyScript SDK | 第三方可发布并被用户安装插件 |
 | M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、WebDAV 同步 | 三平台发布 |
 
 ## 风险与对策
@@ -19,7 +19,7 @@
 | Go 编译的 wasm 体积大（数 MB）、启动慢 | 推荐 TinyGo / Rust；wazero 编译缓存；SDK 默认模板用 TinyGo |
 | TinyGo 对 `wasmexport` 与标准库支持有限 | M2 开工前验证最低版本并写入文档；SDK 自带轻量 JSON；标准 Go 作为备选 |
 | wasm 内无线程，长任务卡顿 | 异步宿主调用；单次调用超时；后台任务由宿主调度 |
-| 前端开发者门槛 | M2 提供 `ot-js` 运行时，TS/JS 插件无需编译 wasm；运行时基线内存与启动时间待实测（[12](12-ts-development.md)） |
+| 前端开发者门槛（不提供 JS/TS 运行时） | AssemblyScript 可选；评估
 | 全局快捷键与其他启动器冲突 | 默认 `Alt+Space` 可改；注册失败给出提示（MyGo 文档已有范式） |
 | mygo-dsl 仍在开发，扩展点（动态 ViewModel、通用变更钩子）可能不匹配 | M3 前对齐 [05](05-plugin-ui.md) 的需求表；必要时由 openTools 贡献到 mygo-dsl；过渡方案见 05 |
 | 后台常驻插件吃内存、读取敏感内容 | 单独授权与提示；内存上限与超限终止；保密内容不投递；事件驱动无轮询 |
@@ -39,7 +39,7 @@
 
 ## 待定
 
-- `ot-js` 运行时（QuickJS → wasm）的可行性、基线内存与冷启动实测（M2 开工前）。
+- 管道协议帧格式与 wasm ABI 的共用 Schema（M2）。
 - TinyGo 的 `wasmexport` 最低版本与 `encoding/json` 可用范围（M2 验证）。
 - `state_set` 对大数组的局部更新协议（M3 实现时确认，见 05）。
 - 索引仓库的正式名称与镜像策略。
