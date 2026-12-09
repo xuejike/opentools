@@ -15,6 +15,7 @@
 | [09-marketplace.md](09-marketplace.md) | 插件市场：Git 索引仓库、收录流程、更新机制 | 插件作者、维护者 |
 | [10-roadmap.md](10-roadmap.md) | 路线图、风险与对策、已确认的决策 | 所有人 |
 | [11-dev-mode.md](11-dev-mode.md) | **本地开发、测试与验证方案**：dev 模式、开发者控制台、模拟触发、假宿主、场景测试、`otp verify` | 插件作者、核心开发者 |
+| [12-ts-development.md](12-ts-development.md) | **TypeScript 插件开发方案**：JS 运行时、SDK、模板、构建、测试、迁移 | 前端开发者 |
 | [plugins/clipboard-history.md](plugins/clipboard-history.md) | 官方插件设计：剪贴板历史 | 插件作者、核心开发者 |
 
 ## 术语

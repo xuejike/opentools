@@ -10,6 +10,8 @@
 - Rust：`wasm32-wasip1`，`crate-type = ["cdylib"]`，导出用 `#[unsafe(no_mangle)] pub extern "C" fn`。
 - AssemblyScript：`export function` 直接导出。
 
+> TS/JS 插件不直接实现下列导出：它们由宿主内置的 `ot-js` 运行时（一个同样遵守本 ABI 的 wasm 模块）实现，运行时再把事件转给 JS 处理器，见 [12](12-ts-development.md)。
+
 ## 导出（插件实现，宿主调用）
 
 | 导出 | 签名 | 作用 |

@@ -59,7 +59,9 @@ my-plugin.otp
 | `name` / `version` | 是 | 显示名；语义化版本 |
 | `apiVersion` | 是 | 插件使用的 ABI 版本，见 [04](04-wasm-abi.md#版本协商) |
 | `minHostVersion` | 否 | 要求的宿主最低版本 |
-| `main` | 是 | wasm 入口文件 |
+| `runtime` | 否 | `wasm`（默认，`main` 是 wasm 文件）或 `js`（`main` 是打包后的 JS，由宿主内置 `ot-js` 运行时执行，见 [12](12-ts-development.md)） |
+| `main` | 是 | 入口文件：wasm 或 JS（按 `runtime`） |
+| `sourcemap` | 否 | `js` 运行时的 source map 路径，dev 模式用于把错误映射回 TS 源码 |
 | `memoryMB` | 否 | 线性内存上限，默认 64，最大 256；后台插件上限 32 |
 | `background.events` | 否 | 需要常驻并订阅的宿主事件，见下文生命周期 |
 | `permissions` | 否 | 申请的权限，见 [07](07-security.md) |

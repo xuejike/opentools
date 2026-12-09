@@ -58,6 +58,7 @@
 |---|---|---|
 | `pinyin(s)` | 同步 | 返回 `{full, initials}`（全拼与首字母），供插件做拼音搜索 |
 | `match(query, candidates)` | 同步 | 宿主侧的模糊/拼音匹配并排序，返回索引与分数 |
+| `formatDate(ts, pattern)` / `formatNumber(n, opts)` | 同步 | 本地化日期与数字格式化（JS 运行时没有 `Intl`，其他语言也可用） |
 
 ## ot.db（插件私有 SQLite）
 

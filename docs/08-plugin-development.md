@@ -9,7 +9,7 @@
 | 5 分钟跑通第一个插件 | `otp init` 生成可运行模板，`otp dev` 一条命令热重载 |
 | 业务逻辑可脱离宿主测试 | SDK 把宿主接口抽象为 `Host`，逻辑可在原生环境 `go test` / `cargo test` |
 | 打包期发现错误 | `otp check` 校验清单、模板名字、权限、体积；`otp verify` 发布前总验证 |
-| 多语言 | Go、TinyGo、Rust、AssemblyScript，M4 起支持 JS（QuickJS 运行时，免编译） |
+| 多语言 | **TypeScript/JavaScript（M2，共享 QuickJS 运行时，免编译）**、TinyGo、Go、Rust；AssemblyScript 可选 |
 | 发布流程自动化 | `otp pack` → `otp sign` → `otp publish`，配套 GitHub Actions 模板 |
 
 ## 2. 语言选型
@@ -19,10 +19,10 @@
 | **TinyGo**（推荐默认） | 百 KB 级 | 快 | 大多数插件；与宿主同属 Go 生态 | 标准库子集，`encoding/json` 与反射支持有限，SDK 自带轻量 JSON 编解码；需版本支持 `wasmexport`（M2 核实最低版本） |
 | Go（标准工具链） | MB 级 | 较慢（首次编译有缓存） | 需要完整标准库、移植现有 Go 代码（如 openDitto 逻辑） | 体积与内存都偏大，后台插件慎用 |
 | Rust | 最小、最快 | 最快 | 计算密集、对内存敏感的后台插件 | `wasm32-wasip1`，`cdylib` |
-| AssemblyScript（TS 语法） | 小 | 快 | 熟悉 TS 的前端开发者 | 语言子集，生态较小 |
-| JavaScript（M4） | 无需编译，随运行时 | 取决于 QuickJS | 快速脚本、uTools 插件迁移 | 运行时 wasm 约 MB 级，常驻成本高，不推荐做后台插件 |
+| **TypeScript / JavaScript**（前端开发者首选） | 包内只有 JS（KB 级），共享宿主内置的 QuickJS 运行时 | 取决于运行时，见 [12](12-ts-development.md) | 前端开发者、快速脚本、uTools 迁移；无需任何编译工具链 | 解释执行，性能低于 wasm 原生语言；非浏览器/Node 环境；高频后台插件不推荐 |
+| AssemblyScript（TS 语法子集） | 小 | 快 | 想编译成 wasm 又熟悉 TS 语法的人 | 不是完整 TS，无 npm 生态，仅作可选 |
 
-选择流程：默认 TinyGo；需要标准库或移植现有 Go 代码用 Go；追求极限资源用 Rust；不想装工具链用 JS（M4）。
+选择流程：前端开发者直接用 **TypeScript**（见 [12](12-ts-development.md)）；Go 开发者默认 TinyGo；需要标准库或移植现有 Go 代码用 Go；追求极限资源或高频后台插件用 TinyGo/Rust。
 
 ## 3. 环境与工具链
 
@@ -30,7 +30,7 @@
 
 | 命令 | 作用 |
 |---|---|
-| `otp init [-t tinygo\|go\|rust\|ts] [--ui none\|list\|dsl] <dir>` | 生成项目模板 |
+| `otp init [-t ts\|tinygo\|go\|rust] [--ui none\|list\|dsl] <dir>` | 生成项目模板（`ts` 见 [12](12-ts-development.md)） |
 | `otp dev [dir]` | 开发模式：附着到运行中的宿主（或 `--standalone` 独立实例）加载目录，监听变更并热重载，详见 [11](11-dev-mode.md) |
 | `otp emit <kind> ...` | 向 dev 插件模拟触发：enter、search、action、change、clipboard、shortcut、timer 等 |
 | `otp check [dir]` | 静态校验（见 §7） |
@@ -279,7 +279,7 @@ otp sign my-plugin-0.1.0.otp --key ~/.otp/key
 
 ## 12. 从 uTools 迁移
 
-M4 的 JS 运行时会提供兼容垫片；对应关系如下（原生插件也可参照）：
+M4 会在 JS 运行时（[12](12-ts-development.md)）之上提供兼容垫片；对应关系如下（原生插件也可参照）：
 
 | uTools | openTools |
 |---|---|
@@ -304,4 +304,5 @@ M4 的 JS 运行时会提供兼容垫片；对应关系如下（原生插件也�
 | Go/TinyGo SDK、`otp init/dev/check/build/pack`、`hello`（list）示例 | M2 |
 | `ottest`、`otp test --wasm`、`text-tool`、`translate` 示例 | M2 |
 | `dsl` 模板示例（todo）、官方 `clipboard-history` | M3 |
-| Rust / AssemblyScript SDK、`otp sign/publish`、JS 运行时 | M4 |
+| `ot-js` 运行时、TypeScript SDK、`otp init -t ts`（详见 [12](12-ts-development.md)） | M2 |
+| Rust / AssemblyScript SDK、`otp sign/publish`、`utools` 兼容垫片 | M4 |

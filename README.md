@@ -6,7 +6,7 @@
 
 - **GUI**：[MyGo](https://github.com/egoist/mygo) 原生 UI，GPU 渲染，无 WebView，纯 Go、零 cgo、单文件。
 - **插件界面**：[mygo-dsl](https://github.com/xuejike/mygo-dsl) 的 Vue 风格 `.mgv` 模板，插件管逻辑、宿主渲染。
-- **插件**：WASM（[wazero](https://wazero.io) 运行时），沙箱隔离、权限白名单、按需加载、空闲卸载，可用 Go / TinyGo / Rust / AssemblyScript 开发。
+- **插件**：WASM（[wazero](https://wazero.io) 运行时），沙箱隔离、权限白名单、按需加载、空闲卸载，可用 **TypeScript**（免编译）/ TinyGo / Go / Rust 开发。
 - **低占用**：空闲内存目标 ≤ 40 MB，快捷键到面板可见 ≤ 50 ms。
 
 ## 文档
@@ -14,7 +14,7 @@
 - [文档索引](docs/README.md)
   - [概述](docs/01-overview.md) · [架构](docs/02-architecture.md) · [插件模型](docs/03-plugin-model.md) · [WASM ABI](docs/04-wasm-abi.md)
   - [插件界面](docs/05-plugin-ui.md) · [宿主 API](docs/06-host-api.md) · [安全](docs/07-security.md)
-  - **[插件开发方案](docs/08-plugin-development.md)** · [插件市场](docs/09-marketplace.md) · [本地开发与测试](docs/11-dev-mode.md) · [路线图与决策](docs/10-roadmap.md)
+  - **[插件开发方案](docs/08-plugin-development.md)** · [插件市场](docs/09-marketplace.md) · [本地开发与测试](docs/11-dev-mode.md) · **[TypeScript 开发](docs/12-ts-development.md)** · [路线图与决策](docs/10-roadmap.md)
 
 ## 路线图
 
