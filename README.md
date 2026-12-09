@@ -5,6 +5,7 @@
 > 状态：规划阶段（M0），尚无可用版本。
 
 - **GUI**：[MyGo](https://github.com/egoist/mygo) 原生 UI，GPU 渲染，无 WebView，纯 Go、零 cgo、单文件。
+- **插件界面**：[mygo-dsl](https://github.com/xuejike/mygo-dsl) 的 Vue 风格 `.mgv` 模板，插件管逻辑、宿主渲染。
 - **插件**：WASM（[wazero](https://wazero.io) 运行时），沙箱隔离、权限白名单、按需加载、空闲卸载，可用 Go / TinyGo / Rust / AssemblyScript 开发。
 - **低占用**：空闲内存目标 ≤ 40 MB，快捷键到面板可见 ≤ 50 ms。
 
@@ -18,7 +19,7 @@
 |---|---|
 | M1 | 启动器：托盘、全局快捷键、面板、应用搜索（含拼音） |
 | M2 | 插件内核：wazero 宿主、ABI v1、列表模式、KV、Go SDK、`otp` CLI |
-| M3 | 声明式视图、剪贴板历史、权限 UI |
+| M3 | DSL 界面（mygo-dsl）、后台插件、官方剪贴板历史插件、权限 UI |
 | M4 | 插件市场与签名、多语言 SDK、JS 运行时与 uTools 兼容垫片 |
 | M5 | macOS / Linux、可选 WebView 模式、截图/OCR、同步 |
 
