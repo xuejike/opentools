@@ -42,7 +42,7 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 | 插件市场 | GitHub 索引仓库 + 签名包 | M4 |
 | 内置 API（`utools.*`） | 宿主函数（`ot.*`），见 §6 | M2 |
 | 独立数据库 `utools.db` | 每插件命名空间 KV | M2 |
-| 剪贴板历史 | 内置插件（可复用 openDitto 的核心） | M3 |
+| 剪贴板历史 | 暂不做（已决策，后续再评估） | - |
 | 截图、取色、OCR | 内置插件，视平台能力 | M5 |
 | 数据同步 | 导出/导入 + WebDAV（可选） | M5 |
 
@@ -58,9 +58,9 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 │  index/        应用/文件索引、拼音、使用频次（MRU）                         │
 │  plugin/       插件管理：安装、校验、生命周期、权限                          │
 │    ├ host/     wazero 运行时封装：实例池、内存/CPU 限额、调用调度            │
-│    ├ api/      宿主函数实现（clipboard、fs、net、db、notify、window…）       │
+│    ├ api/      宿主函数实现（fs、net、db、notify、window…）       │
 │    └ pkg/      .otp 包解析、签名校验、市场索引                              │
-│  store/        配置 + 每插件 KV（bbolt）                                    │
+│  store/        配置 + 每插件 KV（SQLite）                                    │
 └────────────────────────────────────────────────────────────────────────────┘
         ▲ wasm（wasip1 + opentools 导入模块）
    ┌────┴─────┬───────────┬───────────┐
@@ -75,7 +75,7 @@ openTools 是 [uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷
 | GUI | MyGo 原生 UI（`ui` 包）+ `Panel` 窗口 | 官方 `docs/launchers.md` 已有启动器范式；零 cgo，内存低 |
 | WASM 运行时 | wazero（编译器模式） | 纯 Go、零依赖、可限内存、可按 context 终止；备选 wasmtime-go 需 cgo，否决 |
 | 宿主/插件接口 | 核心 WASM + WASI preview1 + 自定义导入模块 `opentools` | wazero 暂不支持 Component Model，先用稳定的核心规范 |
-| 数据存储 | bbolt（KV） | 纯 Go、体积小、单文件；插件只需 KV。备选 SQLite 用于索引，需要时再引入 |
+| 数据存储 | SQLite（纯 Go 驱动 `modernc.org/sqlite`，零 cgo） | 已决策。配置、每插件 KV、应用/文件索引、使用频次统一存储；M1 基准测内存，若超预算则评估 MyGo 官方 SQLite 插件 |
 | 序列化 | JSON（控制面）；后续高频路径可换 MessagePack | 各语言 SDK 实现成本最低 |
 | 拼音 | `go-pinyin`（openDitto 已验证） | |
 
@@ -104,7 +104,7 @@ my-plugin.otp
   "main": "plugin.wasm",
   "logo": "logo.png",
   "memoryMB": 32,
-  "permissions": ["clipboard.read", "net:api.example.com"],
+  "permissions": ["db", "net:api.example.com"],
   "features": [
     {
       "code": "hello",
@@ -175,7 +175,7 @@ my-plugin.otp
 
 | 权限 | 含义 |
 |---|---|
-| `clipboard.read` / `clipboard.write` | 读写剪贴板 |
+| `clipboard.read` / `clipboard.write` | 读写剪贴板（暂缓，随剪贴板功能一起做） |
 | `fs:<scope>` | 仅限用户选择的目录，通过 WASI 预打开挂载 |
 | `net:<host>` | 仅允许访问列出的域名，宿主侧代发请求 |
 | `shell` | 启动外部程序（高危，单独提示） |
@@ -190,7 +190,7 @@ my-plugin.otp
 | 命名空间 | 方法 |
 |---|---|
 | `ot.window` | `hide()` `setHeight(n)` `setSubInput(placeholder)` |
-| `ot.clipboard` | `readText()` `writeText(s)` `readFiles()` `readImage()` |
+| `ot.clipboard`（暂缓） | `readText()` `writeText(s)` `readFiles()` `readImage()` |
 | `ot.db` | `get(k)` `put(k,v)` `del(k)` `list(prefix)` |
 | `ot.fs` | `read(path)` `write(path,data)` `list(dir)`（受 scope 限制） |
 | `ot.net` | `fetch({url, method, headers, body})` |
@@ -209,7 +209,7 @@ opentools/
 │  ├─ shell/  ui/  core/  index/  store/
 │  └─ plugin/{host,api,pkg}
 ├─ sdk/{go,rust,ts}/     插件 SDK
-├─ examples/plugins/     示例插件（hello、translate、clipboard-tool）
+├─ examples/plugins/     示例插件（hello、translate、text-tool）
 ├─ docs/                 设计与开发文档
 ├─ mygo.json             MyGo 应用配置
 └─ .github/workflows/    CI：test、基准、打包、发布
@@ -230,7 +230,7 @@ opentools/
 | M0 规划 | 本文档、仓库、协议、CI 骨架 | 文档评审通过 |
 | M1 启动器 | 托盘、全局快捷键、面板、应用索引、拼音搜索 | 达到资源预算；可替代基础启动器 |
 | M2 插件内核 | wazero 宿主、manifest、ABI v1、`list` 模式、KV、Go SDK、`otp` CLI | 示例插件运行；空闲卸载生效 |
-| M3 视图与内置插件 | 声明式 `view`、剪贴板历史内置插件、权限 UI | 复杂交互插件可用 |
+| M3 视图与内置插件 | 声明式 `view`、权限 UI | 复杂交互插件可用 |
 | M4 生态 | 插件市场、签名、Rust/TS SDK、内置 QuickJS 运行时 + `utools` 兼容垫片 | 第三方可发布插件 |
 | M5 扩展 | macOS / Linux、可选 WebView 模式、截图/OCR、WebDAV 同步 | 三平台发布 |
 
