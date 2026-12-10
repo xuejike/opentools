@@ -16,6 +16,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/xuejike/opentools/internal/core"
+	"github.com/xuejike/opentools/internal/foreground"
 	"github.com/xuejike/opentools/internal/index"
 	"github.com/xuejike/opentools/internal/store"
 )
@@ -47,6 +48,11 @@ type Launcher struct {
 	list    *ui.ListElement[index.SearchResult, string]
 	input   ui.Element
 	icons   map[string]*ui.Bitmap
+
+	// 面板当前所在屏缩放；跨缩放屏唤醒时重建面板避免拉伸旧位图。
+	// 参考 openDitto：移动已揭示的窗口跨不同 DPI 屏幕时，DWM 会先把旧 DPI
+	// 的位图拉伸到新尺寸一帧（比例不协调、卡一下才正常）。
+	panelScale float64
 
 	quitting bool
 }
@@ -81,30 +87,8 @@ func (l *Launcher) Ready() {
 		}
 	}()
 
-	// 创建面板
-	l.panel = mygo.NewWindow(mygo.WindowOptions{
-		Title:         "openTools",
-		Panel:         true,
-		Hidden:        true,
-		Frameless:     true,
-		Transparent:   true,
-		Vibrancy:      mygo.VibrancyGlass,
-		CornerRadius:  16,
-		Width:         panelWidth,
-		Height:        panelHeight,
-		DisableResize: true,
-		Content:       ui.View(l.view),
-	})
-
-	// 面板关闭时隐藏而非销毁
-	l.panel.OnClose(func(e *mygo.CloseEvent) {
-		if l.quitting {
-			return
-		}
-		e.PreventDefault()
-		l.panel.Hide()
-	})
-	l.panel.OnBlur(l.panel.Hide)
+	// 创建面板（在首个显示器上创建，实际显示时按目标屏重建）
+	l.panel = l.newPanelAt(mygo.Screen.Displays()[0])
 
 	// 注册全局快捷键
 	l.registerShortcut()
@@ -116,6 +100,41 @@ func (l *Launcher) Ready() {
 	if !mygo.App.WasOpenedAtLogin() {
 		l.Show()
 	}
+}
+
+// newPanelAt 在指定屏幕创建面板：创建时即落在该屏 DPI（initialWindowBounds
+// 按目标屏换算像素），首帧 cloaked 直到内容画好才揭示，避免跨屏拉伸旧位图。
+func (l *Launcher) newPanelAt(d mygo.Display) *mygo.Window {
+	l.panelScale = d.ScaleFactor
+	// 跨缩放屏重建时清除图标缓存，因为图标按旧 DPI 渲染
+	l.icons = make(map[string]*ui.Bitmap)
+
+	w := mygo.NewWindow(mygo.WindowOptions{
+		Title:         "openTools",
+		Panel:         true,
+		Hidden:        true,
+		Frameless:     true,
+		Transparent:   true,
+		Vibrancy:      mygo.VibrancyGlass,
+		CornerRadius:  16,
+		X:             d.WorkArea.X + (d.WorkArea.Width-panelWidth)/2,
+		Y:             d.WorkArea.Y + (d.WorkArea.Height-panelHeight)/3,
+		Width:         panelWidth,
+		Height:        panelHeight,
+		DisableResize: true,
+		Content:       ui.View(l.view),
+	})
+
+	// 面板关闭时隐藏而非销毁
+	w.OnClose(func(e *mygo.CloseEvent) {
+		if l.quitting {
+			return
+		}
+		e.PreventDefault()
+		w.Hide()
+	})
+	w.OnBlur(w.Hide)
+	return w
 }
 
 // registerShortcut 注册全局快捷键。
@@ -146,16 +165,60 @@ func (l *Launcher) registerShortcut() {
 }
 
 // Show 显示面板。
+// 参考 openDitto 优化：跨不同缩放屏幕时重建面板避免 DWM 拉伸卡顿，
+// 同缩放屏用 SetBounds 原子移动，延迟到下一帧再揭示。
 func (l *Launcher) Show() {
-	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
-	w, h := l.panel.Size()
-	l.panel.SetPosition(
-		d.WorkArea.X+(d.WorkArea.Width-w)/2,
-		d.WorkArea.Y+(d.WorkArea.Height-h)/3,
-	)
+	if l.panel == nil {
+		return
+	}
+	d := l.targetDisplay()
+	x := d.WorkArea.X + (d.WorkArea.Width-panelWidth)/2
+	y := d.WorkArea.Y + (d.WorkArea.Height-panelHeight)/3
+
+	if d.ScaleFactor != l.panelScale {
+		// 跨不同缩放的屏幕：移动已揭示的窗口时 DWM 会先把旧 DPI 的位图拉伸到
+		// 新尺寸一帧（比例不协调、卡一下才正常）。改为在目标屏直接重建面板，
+		// 创建即落在目标屏 DPI，首帧 cloaked 直到画好才揭示，无拉伸帧。
+		old := l.panel
+		l.panel = l.newPanelAt(d)
+		old.Destroy()
+	} else {
+		// 同缩放屏：一次性 SetBounds 原子地移动+复位尺寸，避免分两步换算。
+		l.panel.SetBounds(mygo.Rectangle{X: x, Y: y, Width: panelWidth, Height: panelHeight})
+	}
+
 	l.query.Set("")
-	l.input.Focus()
-	l.panel.Show()
+
+	// 下一主循环回合再显示+抢占前台：让跨屏 DPI 变更与内容重排在隐藏态完成，
+	// 用户看到的首帧即正确比例，不再"卡一下"。
+	l.panel.Update(func() {
+		l.panel.Show()
+		// 热键触发时本进程非前台，Show 里的 SetForegroundWindow 可能被前台锁拦截：
+		// 强制抢占前台，确保面板真正激活，之后点别处才会失活并自动隐藏。
+		foreground.Activate(l.panel.NativeHandle())
+		l.input.Focus() // 再聚焦搜索框，保证键盘输入落到输入框
+	})
+}
+
+// targetDisplay 选面板弹出的屏幕：优先前台窗口（用户正在打字、光标/焦点所在）
+// 的显示器，多显示器下不会跳到鼠标碰巧在的屏；无前台窗口时退回鼠标所在屏。
+func (l *Launcher) targetDisplay() mygo.Display {
+	if mon, ok := foreground.Monitor(); ok {
+		if d, found := displayByMonitor(mygo.Screen.Displays(), mon); found {
+			return d
+		}
+	}
+	return mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+}
+
+// displayByMonitor 按显示器句柄（mygo.Display.ID 即 HMONITOR）找对应屏幕。
+func displayByMonitor(displays []mygo.Display, mon uintptr) (mygo.Display, bool) {
+	for _, d := range displays {
+		if d.ID == int64(mon) {
+			return d, true
+		}
+	}
+	return mygo.Display{}, false
 }
 
 // toggle 切换面板显示/隐藏。
@@ -390,9 +453,11 @@ func (l *Launcher) iconOf(app *store.App) *ui.Bitmap {
 		return b
 	}
 
-	scale := 1.0
-	for _, d := range mygo.Screen.Displays() {
-		scale = max(scale, d.ScaleFactor)
+	// 使用面板当前所在屏的缩放比例，而非所有屏幕的最大值。
+	// 跨屏重建时图标缓存已清空，会按新缩放比例重新渲染。
+	scale := l.panelScale
+	if scale < 1.0 {
+		scale = 1.0
 	}
 
 	var bitmap *ui.Bitmap
