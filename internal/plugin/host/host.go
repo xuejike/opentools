@@ -417,7 +417,9 @@ func (inst *Instance) close(ctx context.Context) {
 
 	inst.closed = true
 	close(inst.callQueue)
-	inst.mod.Close(ctx)
+	if inst.mod != nil {
+		inst.mod.Close(ctx)
+	}
 }
 
 // PluginID 返回插件 ID。
