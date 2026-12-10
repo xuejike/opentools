@@ -497,3 +497,202 @@ func TestClientHasUpdate(t *testing.T) {
 		t.Error("should not have update when latest installed")
 	}
 }
+
+func TestUpdateChecker(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	})
+	
+	// 安装旧版本
+	client.Install("test.plugin", "1.0.0", installDir)
+	
+	config := DefaultUpdateConfig()
+	config.CheckInterval = time.Hour
+	
+	checker := NewUpdateChecker(client, installDir, config)
+	
+	// 检查更新
+	err := checker.CheckUpdates()
+	if err != nil {
+		t.Fatalf("CheckUpdates failed: %v", err)
+	}
+	
+	updates := checker.GetPendingUpdates()
+	if len(updates) != 1 {
+		t.Fatalf("expected 1 update, got %d", len(updates))
+	}
+	
+	if updates[0].PluginID != "test.plugin" {
+		t.Errorf("expected plugin ID 'test.plugin', got '%s'", updates[0].PluginID)
+	}
+	if updates[0].NewVersion != "1.1.0" {
+		t.Errorf("expected new version '1.1.0', got '%s'", updates[0].NewVersion)
+	}
+}
+
+func TestUpdateChecker_ApplyUpdate(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	})
+	
+	client.Install("test.plugin", "1.0.0", installDir)
+	
+	checker := NewUpdateChecker(client, installDir, nil)
+	checker.CheckUpdates()
+	
+	// 应用更新
+	err := checker.ApplyUpdate("test.plugin")
+	if err != nil {
+		t.Fatalf("ApplyUpdate failed: %v", err)
+	}
+	
+	// 检查版本已更新
+	version := client.GetInstalledVersion("test.plugin", installDir)
+	if version != "1.1.0" {
+		t.Errorf("expected version '1.1.0', got '%s'", version)
+	}
+	
+	// 待更新列表应为空
+	updates := checker.GetPendingUpdates()
+	if len(updates) != 0 {
+		t.Errorf("expected 0 pending updates, got %d", len(updates))
+	}
+}
+
+func TestUpdateChecker_ConfirmUpdate(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	})
+	
+	client.Install("test.plugin", "1.0.0", installDir)
+	
+	checker := NewUpdateChecker(client, installDir, nil)
+	checker.CheckUpdates()
+	
+	// 模拟需要确认的更新
+	updates := checker.GetPendingUpdates()
+	if len(updates) == 0 {
+		t.Fatal("expected at least 1 update")
+	}
+	updates[0].NeedsConfirm = true
+	
+	// 尝试应用需要确认的更新应该失败
+	err := checker.ApplyUpdate("test.plugin")
+	if err == nil {
+		t.Error("expected error for update that needs confirmation")
+	}
+	
+	// 确认更新
+	err = checker.ConfirmUpdate("test.plugin")
+	if err != nil {
+		t.Fatalf("ConfirmUpdate failed: %v", err)
+	}
+	
+	// 现在应该可以应用
+	err = checker.ApplyUpdate("test.plugin")
+	if err != nil {
+		t.Fatalf("ApplyUpdate after confirm failed: %v", err)
+	}
+}
+
+func TestRevocationHandler(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+		},
+		LatestVersion: "1.0.0",
+	})
+	
+	// 安装插件
+	client.Install("test.plugin", "1.0.0", installDir)
+	
+	handler := NewRevocationHandler(client, installDir)
+	
+	var revokedPlugin string
+	var revokedReason string
+	handler.SetRevokedCallback(func(pluginID, reason string) {
+		revokedPlugin = pluginID
+		revokedReason = reason
+	})
+	
+	// 检查撤下
+	err := handler.CheckRevocations([]string{"test.plugin"})
+	if err != nil {
+		t.Fatalf("CheckRevocations failed: %v", err)
+	}
+	
+	// 检查回调被调用
+	if revokedPlugin != "test.plugin" {
+		t.Errorf("expected revoked plugin 'test.plugin', got '%s'", revokedPlugin)
+	}
+	if revokedReason == "" {
+		t.Error("expected reason to be set")
+	}
+	
+	// 检查插件已卸载
+	version := client.GetInstalledVersion("test.plugin", installDir)
+	if version != "" {
+		t.Error("plugin should be uninstalled after revocation")
+	}
+}
+
+func TestDefaultUpdateConfig(t *testing.T) {
+	config := DefaultUpdateConfig()
+	
+	if !config.AutoUpdate {
+		t.Error("auto update should be enabled by default")
+	}
+	if config.SilentUpdate {
+		t.Error("silent update should be disabled by default")
+	}
+	if config.CheckInterval != time.Hour {
+		t.Errorf("expected check interval 1 hour, got %v", config.CheckInterval)
+	}
+	if !config.ConfirmOnPermissionChange {
+		t.Error("confirm on permission change should be enabled by default")
+	}
+}

@@ -588,6 +588,339 @@ func (c *Client) saveAsRollbackTarget(pluginID, version, installDir string) {
 	}
 }
 
+// UpdateConfig 更新配置。
+type UpdateConfig struct {
+	// 是否启用自动更新
+	AutoUpdate bool
+	
+	// 是否静默更新（不提示权限变化）
+	SilentUpdate bool
+	
+	// 更新检查间隔
+	CheckInterval time.Duration
+	
+	// 权限变化时是否确认
+	ConfirmOnPermissionChange bool
+}
+
+// DefaultUpdateConfig 返回默认更新配置。
+func DefaultUpdateConfig() *UpdateConfig {
+	return &UpdateConfig{
+		AutoUpdate:                true,
+		SilentUpdate:              false,
+		CheckInterval:             time.Hour,
+		ConfirmOnPermissionChange: true,
+	}
+}
+
+// UpdateChecker 更新检查器。
+type UpdateChecker struct {
+	mu sync.RWMutex
+	
+	// 客户端
+	client *Client
+	
+	// 配置
+	config *UpdateConfig
+	
+	// 安装目录
+	installDir string
+	
+	// 上次检查时间
+	lastCheck time.Time
+	
+	// 待更新列表
+	pendingUpdates []*PluginUpdate
+	
+	// 停止通道
+	stopCh chan struct{}
+}
+
+// PluginUpdate 插件更新信息。
+type PluginUpdate struct {
+	// 插件 ID
+	PluginID string
+	
+	// 当前版本
+	CurrentVersion string
+	
+	// 新版本
+	NewVersion string
+	
+	// 权限变化
+	PermissionChanges []PermissionChange
+	
+	// 是否需要确认
+	NeedsConfirm bool
+}
+
+// PermissionChange 权限变化。
+type PermissionChange struct {
+	// 权限名
+	Permission string
+	
+	// 变化类型：added, removed
+	Type string
+	
+	// 描述
+	Description string
+}
+
+// NewUpdateChecker 创建更新检查器。
+func NewUpdateChecker(client *Client, installDir string, config *UpdateConfig) *UpdateChecker {
+	if config == nil {
+		config = DefaultUpdateConfig()
+	}
+	return &UpdateChecker{
+		client:     client,
+		config:     config,
+		installDir: installDir,
+		pendingUpdates: make([]*PluginUpdate, 0),
+		stopCh:     make(chan struct{}),
+	}
+}
+
+// Start 启动后台更新检查。
+func (c *UpdateChecker) Start() {
+	go c.checkLoop()
+}
+
+// Stop 停止后台更新检查。
+func (c *UpdateChecker) Stop() {
+	close(c.stopCh)
+}
+
+// checkLoop 检查循环。
+func (c *UpdateChecker) checkLoop() {
+	ticker := time.NewTicker(c.config.CheckInterval)
+	defer ticker.Stop()
+	
+	for {
+		select {
+		case <-ticker.C:
+			c.CheckUpdates()
+		case <-c.stopCh:
+			return
+		}
+	}
+}
+
+// CheckUpdates 检查更新。
+func (c *UpdateChecker) CheckUpdates() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	
+	c.lastCheck = time.Now()
+	c.pendingUpdates = nil
+	
+	// 获取所有已安装的插件
+	installed := c.getInstalledPlugins()
+	
+	for pluginID, currentVersion := range installed {
+		hasUpdate, newVersion, err := c.client.HasUpdate(pluginID, c.installDir)
+		if err != nil {
+			continue
+		}
+		
+		if !hasUpdate {
+			continue
+		}
+		
+		update := &PluginUpdate{
+			PluginID:       pluginID,
+			CurrentVersion: currentVersion,
+			NewVersion:     newVersion,
+		}
+		
+		// 检查权限变化
+		changes := c.checkPermissionChanges(pluginID, currentVersion, newVersion)
+		if len(changes) > 0 {
+			update.PermissionChanges = changes
+			update.NeedsConfirm = c.config.ConfirmOnPermissionChange
+		}
+		
+		c.pendingUpdates = append(c.pendingUpdates, update)
+	}
+	
+	return nil
+}
+
+// GetPendingUpdates 获取待更新列表。
+func (c *UpdateChecker) GetPendingUpdates() []*PluginUpdate {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
+	result := make([]*PluginUpdate, len(c.pendingUpdates))
+	copy(result, c.pendingUpdates)
+	return result
+}
+
+// ApplyUpdate 应用更新。
+func (c *UpdateChecker) ApplyUpdate(pluginID string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	
+	// 找到待更新项
+	var update *PluginUpdate
+	for _, u := range c.pendingUpdates {
+		if u.PluginID == pluginID {
+			update = u
+			break
+		}
+	}
+	
+	if update == nil {
+		return errors.New("no update available")
+	}
+	
+	// 如果需要确认但尚未确认，返回错误
+	if update.NeedsConfirm {
+		return errors.New("update requires confirmation")
+	}
+	
+	// 执行更新
+	if err := c.client.Install(pluginID, update.NewVersion, c.installDir); err != nil {
+		return err
+	}
+	
+	// 从待更新列表移除
+	for i, u := range c.pendingUpdates {
+		if u.PluginID == pluginID {
+			c.pendingUpdates = append(c.pendingUpdates[:i], c.pendingUpdates[i+1:]...)
+			break
+		}
+	}
+	
+	return nil
+}
+
+// ApplyAllUpdates 应用所有更新（静默模式）。
+func (c *UpdateChecker) ApplyAllUpdates() error {
+	c.mu.Lock()
+	updates := make([]*PluginUpdate, len(c.pendingUpdates))
+	copy(updates, c.pendingUpdates)
+	c.mu.Unlock()
+	
+	for _, update := range updates {
+		if update.NeedsConfirm {
+			continue // 跳过需要确认的更新
+		}
+		
+		if err := c.client.Install(update.PluginID, update.NewVersion, c.installDir); err != nil {
+			return err
+		}
+	}
+	
+	c.mu.Lock()
+	c.pendingUpdates = nil
+	c.mu.Unlock()
+	
+	return nil
+}
+
+// ConfirmUpdate 确认更新（处理权限变化）。
+func (c *UpdateChecker) ConfirmUpdate(pluginID string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	
+	for _, u := range c.pendingUpdates {
+		if u.PluginID == pluginID {
+			u.NeedsConfirm = false
+			return nil
+		}
+	}
+	
+	return errors.New("update not found")
+}
+
+// getInstalledPlugins 获取已安装的插件。
+func (c *UpdateChecker) getInstalledPlugins() map[string]string {
+	result := make(map[string]string)
+	
+	// 从安装记录中获取
+	for key, rec := range installations {
+		parts := strings.SplitN(key, "@", 2)
+		if len(parts) == 2 {
+			result[parts[0]] = rec.Version
+		}
+	}
+	
+	return result
+}
+
+// checkPermissionChanges 检查权限变化。
+func (c *UpdateChecker) checkPermissionChanges(pluginID, oldVersion, newVersion string) []PermissionChange {
+	// TODO: 从索引获取两个版本的权限列表并比较
+	// 这里只是模拟
+	return nil
+}
+
+// RevocationHandler 撤下处理器。
+type RevocationHandler struct {
+	mu sync.RWMutex
+	
+	// 客户端
+	client *Client
+	
+	// 安装目录
+	installDir string
+	
+	// 撤下回调
+	onRevoked func(pluginID string, reason string)
+}
+
+// NewRevocationHandler 创建撤下处理器。
+func NewRevocationHandler(client *Client, installDir string) *RevocationHandler {
+	return &RevocationHandler{
+		client:     client,
+		installDir: installDir,
+	}
+}
+
+// SetRevokedCallback 设置撤下回调。
+func (h *RevocationHandler) SetRevokedCallback(fn func(pluginID, reason string)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onRevoked = fn
+}
+
+// CheckRevocations 检查撤下列表。
+func (h *RevocationHandler) CheckRevocations(revokedIDs []string) error {
+	h.mu.RLock()
+	callback := h.onRevoked
+	h.mu.RUnlock()
+	
+	for _, pluginID := range revokedIDs {
+		// 检查是否已安装
+		if !h.isInstalled(pluginID) {
+			continue
+		}
+		
+		// 卸载插件
+		if err := h.client.Uninstall(pluginID, h.installDir); err != nil {
+			continue
+		}
+		
+		// 触发回调
+		if callback != nil {
+			callback(pluginID, "plugin has been revoked")
+		}
+	}
+	
+	return nil
+}
+
+// isInstalled 检查是否已安装。
+func (h *RevocationHandler) isInstalled(pluginID string) bool {
+	for key := range installations {
+		parts := strings.SplitN(key, "@", 2)
+		if len(parts) == 2 && parts[0] == pluginID {
+			return true
+		}
+	}
+	return false
+}
+
 // SetUpdateInterval 设置更新间隔。
 func (c *Client) SetUpdateInterval(interval time.Duration) {
 	c.updateInterval = interval
