@@ -34,6 +34,15 @@ type LauncherDeps struct {
 	Open          func()
 	Hide          func()
 	ClearQuery    func()
+
+	// 分组相关
+	GroupCount    func() int
+	GroupTitle    func(i int) string
+	GroupStart    func(i int) int // 分组起始索引
+	GroupEnd      func(i int) int // 分组结束索引
+	ActivePlugin  func() string
+	ActivePluginIcon func() string
+	OpenActions   func()
 }
 
 // LauncherVM 是启动器面板的 ViewModel。
@@ -183,4 +192,54 @@ func (vm *LauncherVM) ClearQuery() {
 // HidePanel 隐藏面板。
 func (vm *LauncherVM) HidePanel() {
 	vm.d.Hide()
+}
+
+// --- 分组相关 ---
+
+// GroupCount 分组数。
+func (vm *LauncherVM) GroupCount() int {
+	if vm.d.GroupCount != nil {
+		return vm.d.GroupCount()
+	}
+	return 0
+}
+
+// GroupTitle 分组标题。
+func (vm *LauncherVM) GroupTitle(i int) string {
+	if vm.d.GroupTitle != nil {
+		return vm.d.GroupTitle(i)
+	}
+	return ""
+}
+
+// IsSelected 是否选中。
+func (vm *LauncherVM) IsSelected(i int) bool {
+	return i == *vm.d.Chosen
+}
+
+// --- 插件相关 ---
+
+// ActivePlugin 当前激活的插件名。
+func (vm *LauncherVM) ActivePlugin() string {
+	if vm.d.ActivePlugin != nil {
+		return vm.d.ActivePlugin()
+	}
+	return ""
+}
+
+// ActivePluginIcon 当前插件图标。
+func (vm *LauncherVM) ActivePluginIcon() string {
+	if vm.d.ActivePluginIcon != nil {
+		return vm.d.ActivePluginIcon()
+	}
+	return "puzzle"
+}
+
+// --- 动作 ---
+
+// OpenActions 打开操作菜单。
+func (vm *LauncherVM) OpenActions() {
+	if vm.d.OpenActions != nil {
+		vm.d.OpenActions()
+	}
 }
