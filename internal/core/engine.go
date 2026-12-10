@@ -1,27 +1,117 @@
 // Package core 提供核心路由与匹配逻辑。
 // 输入 → 候选（应用 / 插件指令）→ 排序。
-// M1 阶段只处理应用搜索，不涉及插件。
 package core
 
 import (
+	"sync"
+
 	"github.com/xuejike/opentools/internal/index"
+	"github.com/xuejike/opentools/internal/plugin/manifest"
+	"github.com/xuejike/opentools/internal/plugin/match"
 	"github.com/xuejike/opentools/internal/store"
 )
 
 // Engine 是核心匹配引擎。
 type Engine struct {
 	indexer *index.Indexer
+
+	// 插件相关
+	mu          sync.RWMutex
+	cmdTable    *match.CmdTable
+	usageCounts map[string]int // 插件指令使用频次
 }
 
 // NewEngine 创建匹配引擎。
 func NewEngine(indexer *index.Indexer) *Engine {
-	return &Engine{indexer: indexer}
+	return &Engine{
+		indexer:     indexer,
+		usageCounts: make(map[string]int),
+	}
 }
 
 // Match 执行匹配并返回结果。
 // 这是同步操作，在内存中完成，不加载任何 wasm。
 func (e *Engine) Match(query string) []index.SearchResult {
 	return e.indexer.Search(query)
+}
+
+// MatchPlugins 执行插件指令匹配。
+// 返回按精度、频次、安装时间排序的结果。
+// 匹配过程不加载 wasm。
+func (e *Engine) MatchPlugins(input match.TextInput) []match.MatchResult {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	if e.cmdTable == nil {
+		return nil
+	}
+
+	return e.cmdTable.MatchText(input, e.usageCounts)
+}
+
+// MatchPluginFiles 执行插件文件匹配。
+func (e *Engine) MatchPluginFiles(input match.FilesInput) []match.MatchResult {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	if e.cmdTable == nil {
+		return nil
+	}
+
+	return e.cmdTable.MatchFiles(input, e.usageCounts)
+}
+
+// MatchPluginImg 执行插件图片匹配。
+func (e *Engine) MatchPluginImg(input match.ImgInput) []match.MatchResult {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	if e.cmdTable == nil {
+		return nil
+	}
+
+	return e.cmdTable.MatchImg(input, e.usageCounts)
+}
+
+// MatchPluginWindow 执行插件窗口匹配。
+func (e *Engine) MatchPluginWindow(input match.WindowInput) []match.MatchResult {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	if e.cmdTable == nil {
+		return nil
+	}
+
+	return e.cmdTable.MatchWindow(input, e.usageCounts)
+}
+
+// UpdateCmdTable 更新指令表快照。
+// 安装、卸载时调用，整体替换。
+func (e *Engine) UpdateCmdTable(manifests []match.InstalledManifest) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.cmdTable = match.NewCmdTable(manifests)
+}
+
+// IncrementPluginUsage 增加插件指令使用次数。
+func (e *Engine) IncrementPluginUsage(pluginID, featureCode string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	key := pluginID + ":" + featureCode
+	e.usageCounts[key]++
+}
+
+// CmdTableLen 返回当前指令表条目数（用于测试）。
+func (e *Engine) CmdTableLen() int {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	if e.cmdTable == nil {
+		return 0
+	}
+	return e.cmdTable.Len()
 }
 
 // Launch 启动应用并更新使用频次。
@@ -39,3 +129,9 @@ func (e *Engine) Launch(app *store.App) error {
 func (e *Engine) Indexer() *index.Indexer {
 	return e.indexer
 }
+
+// InstalledManifest 是 match.InstalledManifest 的别名，方便外部使用。
+type InstalledManifest = match.InstalledManifest
+
+// Manifest 是 manifest.Manifest 的别名。
+type Manifest = manifest.Manifest
