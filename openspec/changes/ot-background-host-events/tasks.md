@@ -1,17 +1,17 @@
 ## 1. 后台机制
 
-- [ ] 1.1 后台插件加载、不参与空闲卸载、事件驱动调度
-- [ ] 1.2 32 MB 上限与超限终止通知
-- [ ] 1.3 指数退避重启与停用通知
-- [ ] 1.4 事件队列上限与合并
+- [x] 1.1 后台插件加载、不参与空闲卸载、事件驱动调度
+- [x] 1.2 32 MB 上限与超限终止通知
+- [x] 1.3 指数退避重启与停用通知
+- [x] 1.4 事件队列上限与合并
 
 ## 2. 宿主 API
 
-- [ ] 2.1 `ot.clipboard`：读写、多格式写入、图片落盘
-- [ ] 2.2 `clipboard.change` 监听、摘要、保密过滤
-- [ ] 2.3 `ot.shortcut` 注册与冲突
-- [ ] 2.4 `ot.timer`（`after`、`every`、`cancel`）
-- [ ] 2.5 `ot.text`（`pinyin`、`match`、`formatDate`、`formatNumber`）
+- [x] 2.1 `ot.clipboard`：读写、多格式写入、图片落盘
+- [x] 2.2 `clipboard.change` 监听、摘要、保密过滤
+- [x] 2.3 `ot.shortcut` 注册与冲突
+- [x] 2.4 `ot.timer`（`after`、`every`、`cancel`）
+- [x] 2.5 `ot.text`（`pinyin`、`match`、`formatDate`、`formatNumber`）
 - [ ] 2.6 `window.shown/hidden` 事件
 
 ## 3. 权限界面
@@ -23,7 +23,7 @@
 
 ## 4. 测试
 
-- [ ] 4.1 事件风暴与内存稳定性测试
+- [x] 4.1 事件风暴与内存稳定性测试
 - [ ] 4.2 权限拒绝、撤销、保密内容的集成测试
 
 ## 5. UI 对照
