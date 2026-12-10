@@ -1,0 +1,4 @@
+BenchmarkSearch/empty_query-8         	40711363	        30.24 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSearch/prefix_match-8        	 1316666	       982.0 ns/op	      72 B/op	       4 allocs/op
+BenchmarkSearch/pinyin_match-8        	 1000000	      1416 ns/op	      64 B/op	       3 allocs/op
+BenchmarkSearch/subsequence-8         	 1351689	       935.7 ns/op	      64 B/op	       3 allocs/op

@@ -1,35 +1,96 @@
 # openTools
 
-**uTools 的开源 Go 原生版：快速、省资源、插件基于 WASM。**
+[uTools](https://u.tools) 的开源、纯 Go 实现：全局快捷键呼出输入框，输入关键字即可启动应用、调用插件、处理文本和文件。
 
-> 状态：规划阶段（M0），尚无可用版本。
+## 特性
 
-- **GUI**：[MyGo](https://github.com/egoist/mygo) 原生 UI，GPU 渲染，无 WebView，纯 Go、零 cgo、单文件。
-- **插件界面**：[mygo-dsl](https://github.com/xuejike/mygo-dsl) 的 Vue 风格 `.mgv` 模板，插件管逻辑、宿主渲染。
-- **插件**：WASM（[wazero](https://wazero.io) 运行时），沙箱隔离、权限白名单、按需加载、空闲卸载，可用 Go（含 TinyGo）/ Rust 开发，dev 时可用 IDE 断点调试。
-- **低占用**：空闲内存目标 ≤ 40 MB，快捷键到面板可见 ≤ 50 ms。
+- **纯 Go、零 cgo**：基于 [MyGo](https://github.com/egoist/mygo) 原生 UI（GPU 渲染，无 WebView、无 Electron）
+- **低资源占用**：常驻内存 ≤ 40 MB，快捷键到面板可见 ≤ 50 ms
+- **拼音搜索**：支持中文拼音全拼、首字母、前缀、子串匹配
+- **插件系统**：基于 [wazero](https://wazero.io)（纯 Go WASM 运行时），沙箱隔离
+- **开源**：MIT 协议
 
-## 文档
+## 快速开始
 
-- [文档索引](docs/README.md)
-  - [概述](docs/01-overview.md) · [架构](docs/02-architecture.md) · [插件模型](docs/03-plugin-model.md) · [WASM ABI](docs/04-wasm-abi.md)
-  - [插件界面](docs/05-plugin-ui.md) · [宿主 API](docs/06-host-api.md) · [安全](docs/07-security.md)
-  - **[插件开发方案](docs/08-plugin-development.md)** · [插件市场](docs/09-marketplace.md) · [数据同步](docs/13-sync.md) · [本地开发与测试](docs/11-dev-mode.md) · **[界面与功能的本地开发](docs/12-local-dev-workflow.md)** · [路线图与决策](docs/10-roadmap.md)
+### 构建
 
-## 路线图
+```bash
+# 安装依赖
+go mod download
 
-| 里程碑 | 内容 |
+# 开发模式运行
+go tool mygo dev
+
+# 构建 Windows 安装包
+go tool mygo build -windows -out build
+```
+
+### 使用
+
+1. 启动应用后，托盘会出现图标
+2. 按 `Alt+Space`（默认）呼出面板
+3. 输入关键字搜索应用
+4. 按 `Enter` 启动选中的应用
+5. 按 `Esc` 关闭面板
+
+### 快捷键
+
+| 快捷键 | 功能 |
 |---|---|
-| M1 | 启动器：托盘、全局快捷键、面板、应用搜索（含拼音） |
-| M2 | 插件内核：wazero 宿主、ABI v1、列表模式、KV、Go SDK、`otp` CLI |
-| M3 | 同步核心（WebDAV/坚果云）、DSL 界面（mygo-dsl）、后台插件、官方剪贴板历史插件、权限 UI |
-| M4 | S3（七牛云）/ Git（Gitee）同步、插件市场与签名、多语言 SDK、uTools 迁移指南 |
-| M5 | macOS / Linux、可选 WebView 模式、截图/OCR、同步增强 |
+| `Alt+Space` | 呼出/隐藏面板 |
+| `↑` / `↓` | 选择上/下一项 |
+| `Enter` | 启动选中的应用 |
+| `Esc` | 清空输入 / 关闭面板 |
+| `Ctrl+Q` | 退出应用 |
 
-## 参与
+## 项目结构
 
-欢迎通过 Issue 讨论设计（决策记录见 [已确认的决策](docs/10-roadmap.md#已确认的决策)）。
+```
+opentools/
+├─ cmd/opentools/        主程序入口
+├─ internal/
+│  ├─ shell/             托盘、快捷键、面板窗口
+│  ├─ core/              核心路由与匹配
+│  ├─ index/             应用索引与搜索
+│  └─ store/             SQLite 存储
+├─ docs/                 设计文档
+├─ openspec/             OpenSpec 变更规范
+├─ benchmarks/           基准测试基线
+└─ scripts/              工具脚本
+```
 
-## 协议
+## 开发
 
-[MIT](LICENSE)
+### 运行测试
+
+```bash
+go test ./...
+```
+
+### 基准测试
+
+```bash
+go test -bench=. -benchmem ./...
+```
+
+### CI
+
+GitHub Actions 会自动运行：
+- `go vet` 代码检查
+- `go test` 单元测试
+- 基准测试回归检查（超过 20% 失败）
+- Windows 安装包构建
+
+## 里程碑
+
+| 里程碑 | 内容 | 状态 |
+|---|---|---|
+| M1 启动器 | 托盘、快捷键、面板、应用搜索 | 🚧 进行中 |
+| M2 插件内核 | WASM 运行时、插件 ABI、SDK | 计划中 |
+| M3 DSL 界面 | 插件界面、后台插件、同步 | 计划中 |
+| M4 生态 | 插件市场、签名 | 计划中 |
+| M5 扩展 | macOS/Linux、截图/OCR | 计划中 |
+
+## 许可证
+
+MIT License

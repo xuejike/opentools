@@ -1,0 +1,4 @@
+FAIL	. [setup failed]
+# .
+no Go files in D:\project\orca\opentools\m1-01
+FAIL
