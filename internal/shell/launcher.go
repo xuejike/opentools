@@ -11,6 +11,8 @@ import (
 	"log"
 	"runtime"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -30,6 +32,12 @@ const (
 	iconSize    = 28 // DIPs
 )
 
+// searchResults 异步搜索结果包装，用指针传递使信号类型可比较。
+type searchResults struct {
+	items []index.SearchResult
+	gen   uint64 // 每次更新递增，确保信号视为"新值"
+}
+
 // Launcher 是启动器的主控制器。
 type Launcher struct {
 	db      *store.DB
@@ -42,12 +50,18 @@ type Launcher struct {
 
 	// 响应式状态
 	query   *ui.Signal[string]
-	results *ui.Memo[[]index.SearchResult]
+	results *ui.Signal[*searchResults] // 异步搜索结果（指针，使信号类型可比较）
 	chosen  *ui.Signal[string]
 	loading *ui.Signal[bool]
 	list    *ui.ListElement[index.SearchResult, string]
 	input   ui.Element
 	icons   map[string]*ui.Bitmap
+
+	// 异步搜索状态：输入立即响应渲染，搜索在后台 goroutine 执行，
+	// 带 debounce 和取消机制，避免阻塞 UI 线程。
+	searchMu    sync.Mutex
+	searchTimer *time.Timer
+	searchGen   uint64 // 搜索代次，用于取消过期搜索
 
 	// 面板当前所在屏缩放；跨缩放屏唤醒时重建面板避免拉伸旧位图。
 	// 参考 openDitto：移动已揭示的窗口跨不同 DPI 屏幕时，DWM 会先把旧 DPI
@@ -68,6 +82,7 @@ func NewLauncher(db *store.DB) *Launcher {
 		indexer: indexer,
 		icons:   make(map[string]*ui.Bitmap),
 		query:   ui.NewSignal(""),
+		results: ui.NewSignal((*searchResults)(nil)),
 		chosen:  ui.NewSignal(""),
 		loading: ui.NewSignal(false),
 	}
@@ -188,6 +203,15 @@ func (l *Launcher) Show() {
 	}
 
 	l.query.Set("")
+	l.results.Set(nil) // 清空旧结果
+
+	// 取消待执行的搜索
+	l.searchMu.Lock()
+	if l.searchTimer != nil {
+		l.searchTimer.Stop()
+	}
+	l.searchGen++ // 使所有进行中的搜索失效
+	l.searchMu.Unlock()
 
 	// 下一主循环回合再显示+抢占前台：让跨屏 DPI 变更与内容重排在隐藏态完成，
 	// 用户看到的首帧即正确比例，不再"卡一下"。
@@ -230,48 +254,73 @@ func (l *Launcher) toggle() {
 	}
 }
 
+// scheduleSearch 调度异步搜索。
+// 带 debounce（16ms）和取消机制：快速输入时只执行最后一次搜索，
+// 过期搜索的结果不会覆盖新结果，避免 UI 闪烁。
+func (l *Launcher) scheduleSearch(query string) {
+	l.searchMu.Lock()
+	if l.searchTimer != nil {
+		l.searchTimer.Stop()
+	}
+	l.searchGen++
+	gen := l.searchGen
+	l.searchMu.Unlock()
+
+	// 空查询立即清空结果，不需要 debounce
+	if query == "" {
+		l.results.Set(nil)
+		l.loading.Set(false)
+		return
+	}
+
+	l.loading.Set(true)
+
+	// debounce 16ms（约一帧时间），快速输入时合并多次按键
+	l.searchMu.Lock()
+	l.searchTimer = time.AfterFunc(16*time.Millisecond, func() {
+		// 在后台 goroutine 执行搜索，不阻塞 UI 线程
+		items := l.engine.Match(query)
+
+		// 检查是否已被取消（更新的输入已触发新搜索）
+		l.searchMu.Lock()
+		cancelled := gen != l.searchGen
+		l.searchMu.Unlock()
+
+		if cancelled {
+			return // 丢弃过期结果
+		}
+
+		// 通过 panel.Update 在 UI 线程更新结果
+		l.panel.Update(func() {
+			l.results.Set(&searchResults{items: items, gen: gen})
+			l.loading.Set(false)
+		})
+	})
+	l.searchMu.Unlock()
+}
+
 // view 渲染面板界面。
 func (l *Launcher) view() {
-	// 使用已初始化的信号，不再重新创建
-	// 搜索结果（响应式）
-	l.results = ui.NewMemoFunc(func() []index.SearchResult {
-		q := l.query.Get()
-		if q == "" {
-			return nil
-		}
-		return l.engine.Match(q)
-	}, func(a, b []index.SearchResult) bool {
-		if len(a) != len(b) {
-			return false
-		}
-		for i := range a {
-			if a[i].App.Path != b[i].App.Path {
-				return false
-			}
-		}
-		return true
-	})
+	// 监听输入变化，触发异步搜索（不阻塞 UI 渲染）。
+	// 输入框绑定的 query 信号立即响应，搜索在后台 goroutine 执行，
+	// 结果通过 results 信号回传 UI 线程更新列表。
+	ui.WatchFunc(func() string { return l.query.Get() },
+		func(q, _ string) {
+			l.scheduleSearch(q)
+		},
+		func(a, b string) bool { return a == b },
+	)
 
 	// 结果变化时自动选中第一个
-	ui.WatchFunc(func() []index.SearchResult { return l.results.Get() },
-		func(results, _ []index.SearchResult) {
-			if len(results) > 0 {
-				l.chosen.Set(results[0].App.Path)
+	ui.WatchFunc(func() *searchResults { return l.results.Get() },
+		func(sr, _ *searchResults) {
+			if sr != nil && len(sr.items) > 0 {
+				l.chosen.Set(sr.items[0].App.Path)
 			} else {
 				l.chosen.Set("")
 			}
 		},
-		func(a, b []index.SearchResult) bool {
-			if len(a) != len(b) {
-				return false
-			}
-			for i := range a {
-				if a[i].App.Path != b[i].App.Path {
-					return false
-				}
-			}
-			return true
-		},
+		func(a, b *searchResults) bool { return a == b },
 	)
 
 	// 快捷键
@@ -314,7 +363,23 @@ func (l *Launcher) view() {
 
 		// 结果列表
 		ui.Box().Style(s.Of(s.Grow(1), s.Height(0))).Children(func() {
-			l.list = ui.List(l.results,
+			l.list = ui.List(
+				ui.NewMemoFunc(func() []index.SearchResult {
+					if sr := l.results.Get(); sr != nil {
+						return sr.items
+					}
+					return nil
+				}, func(a, b []index.SearchResult) bool {
+					if len(a) != len(b) {
+						return false
+					}
+					for i := range a {
+						if a[i].App.Path != b[i].App.Path {
+							return false
+						}
+					}
+					return true
+				}),
 				func(r index.SearchResult) string { return r.App.Path },
 				l.row,
 			).
@@ -324,7 +389,10 @@ func (l *Launcher) view() {
 				Style(s.Of(s.Grow(1), s.Padding(6), s.Background(s.Transparent)))
 
 			// 空状态
-			ui.Show(func() bool { return len(l.results.Get()) == 0 }, func() {
+			ui.Show(func() bool {
+				sr := l.results.Get()
+				return sr == nil || len(sr.items) == 0
+			}, func() {
 				ui.Text(func() string {
 					if l.query.Get() == "" {
 						return "输入关键字搜索应用"
@@ -399,7 +467,11 @@ func (l *Launcher) row(result index.SearchResult, r ui.ListRow) {
 
 // move 移动选中项。
 func (l *Launcher) move(by int) {
-	results := l.results.Peek()
+	sr := l.results.Peek()
+	if sr == nil {
+		return
+	}
+	results := sr.items
 	if len(results) == 0 {
 		return
 	}
@@ -417,7 +489,11 @@ func (l *Launcher) move(by int) {
 
 // open 启动选中的应用。
 func (l *Launcher) open() {
-	results := l.results.Peek()
+	sr := l.results.Peek()
+	if sr == nil {
+		return
+	}
+	results := sr.items
 	var selected *index.SearchResult
 	for i := range results {
 		if results[i].App.Path == l.chosen.Peek() {
