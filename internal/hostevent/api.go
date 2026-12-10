@@ -363,7 +363,13 @@ func (t *TimerAPI) Every(id, pluginID string, duration time.Duration, callback f
 		for {
 			select {
 			case <-ticker.C:
-				callback()
+				// 在执行回调前检查是否已取消
+				select {
+				case <-ctx.Done():
+					return
+				default:
+					callback()
+				}
 			case <-ctx.Done():
 				return
 			}
