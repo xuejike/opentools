@@ -1,0 +1,143 @@
+<template name="jsontool" auto-height>
+  <column fill="parent">
+    <!-- 标题栏（宿主绘制，这里只占位） -->
+    <row padding="12 16" height="38" gap="12" align="center" :background="theme.surface">
+      <icon name="braces" size="20" :color="theme.accent" />
+      <text font-size="14" font-weight="600" grow="1">JSON 工具</text>
+      <text font-size="11" :color="theme.textMuted">Esc 返回</text>
+    </row>
+
+    <divider />
+
+    <!-- 工具栏 -->
+    <row padding="8 12" height="48" gap="8" align="center" :background="theme.surfaceHover">
+      <!-- 左侧按钮组 -->
+      <button variant="ghost" @click="format">
+        <icon name="align-left" size="14" />
+        <text>格式化</text>
+      </button>
+      <button variant="ghost" @click="minify">
+        <icon name="minimize-2" size="14" />
+        <text>压缩</text>
+      </button>
+      <button variant="ghost" @click="validate">
+        <icon name="shield-check" size="14" />
+        <text>校验</text>
+      </button>
+      <button variant="ghost" @click="sortKeys">
+        <icon name="arrow-up-down" size="14" />
+        <text>排序键</text>
+      </button>
+      <button variant="ghost" @click="repair" :disabled="!hasError()">
+        <icon name="wrench" size="14" />
+        <text>修复</text>
+      </button>
+
+      <divider vertical />
+
+      <!-- 视图切换 -->
+      <tabs v-model="viewMode" underline>
+        <tab value="text">文本</tab>
+        <tab value="tree">树</tab>
+      </tabs>
+
+      <spacer />
+
+      <!-- 右侧选项 -->
+      <switch v-model="lenientMode" hide-label>宽松模式</switch>
+    </row>
+
+    <divider />
+
+    <!-- 编辑区 -->
+    <row grow="1">
+      <!-- 左侧输入 -->
+      <column width="50%" fill="parent">
+        <row padding="8 12" height="28" :background="theme.surfaceHover">
+          <text font-size="11" font-weight="500" :color="theme.textMuted">输入</text>
+          <spacer />
+          <text font-size="10" :color="theme.textMuted">{{ inputSize() }} B</text>
+        </row>
+        <text-area v-model="input" grow="1" monospace 
+                   placeholder="粘贴 JSON 内容..."
+                   :error-line="errorLine()"
+                   @change="onInputChange" />
+      </column>
+
+      <divider vertical />
+
+      <!-- 右侧输出/树视图 -->
+      <column width="50%" fill="parent">
+        <row padding="8 12" height="28" :background="theme.surfaceHover">
+          <text font-size="11" font-weight="500" :color="theme.textMuted">
+            {{ viewMode === 'tree' ? '树视图' : '输出' }}
+          </text>
+          <spacer />
+          <text font-size="10" :color="theme.textMuted">{{ outputSize() }} B</text>
+        </row>
+
+        <!-- 文本输出 -->
+        <box v-if="viewMode === 'text'" grow="1">
+          <text-area :value="output" grow="1" monospace read-only 
+                     :spans="outputSpans()" />
+        </box>
+
+        <!-- 树视图 -->
+        <box v-else grow="1">
+          <scroll grow="1">
+            <tree :nodes="treeNodes()" @select="onTreeSelect" @expand="onTreeExpand" />
+          </scroll>
+        </box>
+      </column>
+    </row>
+
+    <divider />
+
+    <!-- 底栏 -->
+    <row padding="8 16" height="34" gap="16" align="center" :background="theme.surface">
+      <!-- 状态图标 -->
+      <icon v-if="isValid()" name="circle-check" size="15" color="#22c55e" />
+      <icon v-else name="circle-x" size="15" color="#ef4444" />
+
+      <!-- 状态文本 -->
+      <text font-size="11" :color="isValid() ? '#22c55e' : '#ef4444'">
+        {{ isValid() ? '有效 JSON' : '无效 JSON' }}
+      </text>
+
+      <!-- 统计信息 -->
+      <text font-size="11" :color="theme.textMuted">
+        {{ statsText() }}
+      </text>
+
+      <spacer />
+
+      <!-- 错误修复提示 -->
+      <text v-if="hasError() && canRepair()" font-size="11" :color="theme.accent">
+        {{ fixCount() }} 处错误 · 可自动修复
+      </text>
+
+      <divider vertical />
+
+      <!-- 提示 -->
+      <text font-size="11" :color="theme.textMuted">
+        {{ viewMode === 'tree' ? '点击节点复制路径 · 右键复制值' : '本地处理 · 不保存内容' }}
+      </text>
+    </row>
+  </column>
+</template>
+
+<shortcuts>
+  <!-- 格式化 -->
+  <shortcut mod="Ctrl" key="Shift+F" @press="format" />
+  <!-- 压缩 -->
+  <shortcut mod="Ctrl" key="Shift+M" @press="minify" />
+  <!-- 校验 -->
+  <shortcut mod="Ctrl" key="Shift+V" @press="validate" />
+  <!-- 修复 -->
+  <shortcut mod="Ctrl" key="Shift+R" @press="repair" />
+  <!-- 切换视图 -->
+  <shortcut mod="Ctrl" key="1" @press="switchToText" />
+  <shortcut mod="Ctrl" key="2" @press="switchToTree" />
+  <!-- 关闭 -->
+  <shortcut key="Escape" @press="close" />
+</shortcuts>

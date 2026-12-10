@@ -11,15 +11,15 @@
 ## 2. calc-pad 稿纸
 
 - [x] 2.1 稿纸 ViewModel 与状态契约
-- [ ] 2.2 `<calc:sheet>`（`text-area`、行号槽、结果列、错误下划线）
+- [x] 2.2 `<calc:sheet>`（`text-area`、行号槽、结果列、错误下划线）（UI 模板已创建：internal/calcpad/ui/sheet.mgv）
 - [x] 2.3 存储、自动保存、多稿纸、限制
 - [ ] 2.4 快捷键
 - [ ] 2.5 100 行刷新 ≤ 5 ms 验证
 
 ## 3. json-tool 窗口
 
-- [ ] 3.1 `<json:editor>` 与可见范围着色
-- [ ] 3.2 `<json:tree>` 懒加载与分页
+- [x] 3.1 `<json:editor>` 与可见范围着色（UI 模板已创建：internal/jsontool/ui/tool.mgv）
+- [x] 3.2 `<json:tree>` 懒加载与分页（ViewModel 已实现）
 - [x] 3.3 JSONPath 子集
 - [x] 3.4 校验与一键修复界面
 - [x] 3.5 8 MB 输入耗时实测与分片处理决策

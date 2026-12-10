@@ -1,0 +1,1789 @@
+{
+  "layout": [
+    {
+      "id": "fig_1",
+      "name": "JSON 工具 · 错误与修复 · 亮色",
+      "type": "frame",
+      "x": 2780,
+      "y": 0,
+      "width": 940,
+      "height": 620,
+      "children": [
+        {
+          "id": "fig_2",
+          "name": "底栏",
+          "type": "frame",
+          "x": 2780,
+          "y": 586,
+          "width": 100,
+          "height": 34,
+          "children": [
+            {
+              "id": "fig_3",
+              "name": "本地处理 · 不保存内容",
+              "type": "text",
+              "x": 3585,
+              "y": 595,
+              "width": 119,
+              "height": 16
+            },
+            {
+              "id": "fig_4",
+              "name": "Frame",
+              "type": "frame",
+              "x": 3023,
+              "y": 602.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_5",
+              "name": "1 处错误 · 可自动修复",
+              "type": "text",
+              "x": 2896,
+              "y": 595,
+              "width": 115,
+              "height": 16
+            },
+            {
+              "id": "fig_6",
+              "name": "无效 JSON",
+              "type": "text",
+              "x": 2823,
+              "y": 595,
+              "width": 61,
+              "height": 16
+            },
+            {
+              "id": "fig_7",
+              "name": "circle-x",
+              "type": "frame",
+              "x": 2796,
+              "y": 595.5,
+              "width": 15,
+              "height": 15,
+              "children": [
+                {
+                  "id": "fig_8",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 2801.63,
+                  "y": 601.13,
+                  "width": 3.75,
+                  "height": 3.75
+                },
+                {
+                  "id": "fig_9",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 2797.25,
+                  "y": 596.75,
+                  "width": 12.5,
+                  "height": 12.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_10",
+          "name": "Frame",
+          "type": "frame",
+          "x": 2780,
+          "y": 585,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_11",
+          "name": "编辑区",
+          "type": "frame",
+          "x": 2780,
+          "y": 87,
+          "width": 100,
+          "height": 100,
+          "children": [
+            {
+              "id": "fig_12",
+              "name": "错误说明",
+              "type": "frame",
+              "x": 3230.5,
+              "y": 87,
+              "width": 100,
+              "height": 100,
+              "children": [
+                {
+                  "id": "fig_13",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 3250.5,
+                  "y": 363,
+                  "width": 100,
+                  "height": 50
+                },
+                {
+                  "id": "fig_18",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 3250.5,
+                  "y": 315,
+                  "width": 100,
+                  "height": 34
+                },
+                {
+                  "id": "fig_25",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 3250.5,
+                  "y": 264,
+                  "width": 100,
+                  "height": 37
+                },
+                {
+                  "id": "fig_29",
+                  "name": "可自动修复 1 处",
+                  "type": "text",
+                  "x": 3250.5,
+                  "y": 233,
+                  "width": 91,
+                  "height": 17
+                },
+                {
+                  "id": "fig_30",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 3250.5,
+                  "y": 161,
+                  "width": 100,
+                  "height": 58
+                },
+                {
+                  "id": "fig_33",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 3250.5,
+                  "y": 107,
+                  "width": 100,
+                  "height": 40
+                }
+              ]
+            },
+            {
+              "id": "fig_41",
+              "name": "Frame",
+              "type": "frame",
+              "x": 3229.5,
+              "y": 87,
+              "width": 1,
+              "height": 100
+            },
+            {
+              "id": "fig_42",
+              "name": "输入",
+              "type": "frame",
+              "x": 2780,
+              "y": 87,
+              "width": 100,
+              "height": 100,
+              "children": [
+                {
+                  "id": "fig_43",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2780,
+                  "y": 212,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_47",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2780,
+                  "y": 188,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_51",
+                  "name": "错误行",
+                  "type": "frame",
+                  "x": 2780,
+                  "y": 164,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_56",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2780,
+                  "y": 140,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_60",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2780,
+                  "y": 116,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_64",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2780,
+                  "y": 87,
+                  "width": 100,
+                  "height": 29
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_66",
+          "name": "Frame",
+          "type": "frame",
+          "x": 2780,
+          "y": 86,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_67",
+          "name": "工具栏",
+          "type": "frame",
+          "x": 2780,
+          "y": 38,
+          "width": 100,
+          "height": 48,
+          "children": [
+            {
+              "id": "fig_68",
+              "name": "Frame",
+              "type": "frame",
+              "x": 3620,
+              "y": 52,
+              "width": 88,
+              "height": 20,
+              "children": [
+                {
+                  "id": "fig_69",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 3674,
+                  "y": 52,
+                  "width": 34,
+                  "height": 20
+                },
+                {
+                  "id": "fig_71",
+                  "name": "宽松模式",
+                  "type": "text",
+                  "x": 3620,
+                  "y": 54,
+                  "width": 48,
+                  "height": 16
+                }
+              ]
+            },
+            {
+              "id": "fig_72",
+              "name": "Frame",
+              "type": "frame",
+              "x": 3022,
+              "y": 61.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_73",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2951,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_74",
+                  "name": "校验",
+                  "type": "text",
+                  "x": 2980,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_75",
+                  "name": "shield-check",
+                  "type": "frame",
+                  "x": 2961,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_78",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2880,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_79",
+                  "name": "压缩",
+                  "type": "text",
+                  "x": 2909,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_80",
+                  "name": "minimize-2",
+                  "type": "frame",
+                  "x": 2890,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_82",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2792,
+              "y": 47,
+              "width": 82,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_83",
+                  "name": "格式化",
+                  "type": "text",
+                  "x": 2823,
+                  "y": 53.5,
+                  "width": 39,
+                  "height": 17
+                },
+                {
+                  "id": "fig_84",
+                  "name": "align-left",
+                  "type": "frame",
+                  "x": 2804,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_86",
+          "name": "标题栏（宿主绘制）",
+          "type": "frame",
+          "x": 2780,
+          "y": 0,
+          "width": 100,
+          "height": 38,
+          "children": [
+            {
+              "id": "fig_87",
+              "name": "x",
+              "type": "frame",
+              "x": 3688,
+              "y": 11,
+              "width": 16,
+              "height": 16,
+              "children": [
+                {
+                  "id": "fig_88",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 3692,
+                  "y": 15,
+                  "width": 8,
+                  "height": 8
+                }
+              ]
+            },
+            {
+              "id": "fig_89",
+              "name": "Esc 返回",
+              "type": "text",
+              "x": 3636,
+              "y": 11.5,
+              "width": 44,
+              "height": 15
+            },
+            {
+              "id": "fig_90",
+              "name": "JSON 工具",
+              "type": "text",
+              "x": 2824,
+              "y": 10.5,
+              "width": 100,
+              "height": 17
+            },
+            {
+              "id": "fig_91",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2796,
+              "y": 9,
+              "width": 20,
+              "height": 20,
+              "children": [
+                {
+                  "id": "fig_92",
+                  "name": "braces",
+                  "type": "frame",
+                  "x": 2799.5,
+                  "y": 12.5,
+                  "width": 13,
+                  "height": 13
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fig_94",
+      "name": "JSON 工具 · 树视图 + JSONPath · 暗色",
+      "type": "frame",
+      "x": 1760,
+      "y": 0,
+      "width": 940,
+      "height": 620,
+      "children": [
+        {
+          "id": "fig_95",
+          "name": "底栏",
+          "type": "frame",
+          "x": 1760,
+          "y": 586,
+          "width": 100,
+          "height": 34,
+          "children": [
+            {
+              "id": "fig_96",
+              "name": "点击节点复制路径 · 右键复制值",
+              "type": "text",
+              "x": 2517,
+              "y": 595,
+              "width": 167,
+              "height": 16
+            },
+            {
+              "id": "fig_97",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2077,
+              "y": 602.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_98",
+              "name": "深度 2 · 8 个键 · 节点已加载 12 / 12",
+              "type": "text",
+              "x": 1876,
+              "y": 595,
+              "width": 189,
+              "height": 16
+            },
+            {
+              "id": "fig_99",
+              "name": "有效 JSON",
+              "type": "text",
+              "x": 1803,
+              "y": 595,
+              "width": 61,
+              "height": 16
+            },
+            {
+              "id": "fig_100",
+              "name": "circle-check",
+              "type": "frame",
+              "x": 1776,
+              "y": 595.5,
+              "width": 15,
+              "height": 15,
+              "children": [
+                {
+                  "id": "fig_101",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 1781,
+                  "y": 601.13,
+                  "width": 5,
+                  "height": 3.430000066757202
+                },
+                {
+                  "id": "fig_102",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 1777.25,
+                  "y": 596.75,
+                  "width": 12.5,
+                  "height": 12.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_103",
+          "name": "Frame",
+          "type": "frame",
+          "x": 1760,
+          "y": 585,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_104",
+          "name": "编辑区",
+          "type": "frame",
+          "x": 1760,
+          "y": 87,
+          "width": 100,
+          "height": 100,
+          "children": [
+            {
+              "id": "fig_105",
+              "name": "树",
+              "type": "frame",
+              "x": 2061,
+              "y": 87,
+              "width": 100,
+              "height": 100,
+              "children": [
+                {
+                  "id": "fig_106",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2061,
+                  "y": 503,
+                  "width": 100,
+                  "height": 82
+                },
+                {
+                  "id": "fig_114",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2061,
+                  "y": 133,
+                  "width": 100,
+                  "height": 100
+                },
+                {
+                  "id": "fig_161",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2061,
+                  "y": 87,
+                  "width": 100,
+                  "height": 46
+                }
+              ]
+            },
+            {
+              "id": "fig_171",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2060,
+              "y": 87,
+              "width": 1,
+              "height": 100
+            },
+            {
+              "id": "fig_172",
+              "name": "输入",
+              "type": "frame",
+              "x": 1760,
+              "y": 87,
+              "width": 300,
+              "height": 100,
+              "children": [
+                {
+                  "id": "fig_173",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1760,
+                  "y": 116,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_178",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1760,
+                  "y": 87,
+                  "width": 100,
+                  "height": 29
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_180",
+          "name": "Frame",
+          "type": "frame",
+          "x": 1760,
+          "y": 86,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_181",
+          "name": "工具栏",
+          "type": "frame",
+          "x": 1760,
+          "y": 38,
+          "width": 100,
+          "height": 48,
+          "children": [
+            {
+              "id": "fig_182",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2578,
+              "y": 47,
+              "width": 110,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_183",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2639,
+                  "y": 49,
+                  "width": 47,
+                  "height": 26
+                },
+                {
+                  "id": "fig_188",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 2580,
+                  "y": 49,
+                  "width": 59,
+                  "height": 26
+                }
+              ]
+            },
+            {
+              "id": "fig_193",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2507,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_194",
+                  "name": "复制",
+                  "type": "text",
+                  "x": 2536,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_195",
+                  "name": "copy",
+                  "type": "frame",
+                  "x": 2517,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_198",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2086,
+              "y": 61.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_199",
+              "name": "Frame",
+              "type": "frame",
+              "x": 2002,
+              "y": 47,
+              "width": 78,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_200",
+                  "name": "排序键",
+                  "type": "text",
+                  "x": 2031,
+                  "y": 53.5,
+                  "width": 39,
+                  "height": 17
+                },
+                {
+                  "id": "fig_201",
+                  "name": "arrow-down-a-z",
+                  "type": "frame",
+                  "x": 2012,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_203",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1931,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_204",
+                  "name": "校验",
+                  "type": "text",
+                  "x": 1960,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_205",
+                  "name": "shield-check",
+                  "type": "frame",
+                  "x": 1941,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_208",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1860,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_209",
+                  "name": "压缩",
+                  "type": "text",
+                  "x": 1889,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_210",
+                  "name": "minimize-2",
+                  "type": "frame",
+                  "x": 1870,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_212",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1772,
+              "y": 47,
+              "width": 82,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_213",
+                  "name": "格式化",
+                  "type": "text",
+                  "x": 1803,
+                  "y": 53.5,
+                  "width": 39,
+                  "height": 17
+                },
+                {
+                  "id": "fig_214",
+                  "name": "align-left",
+                  "type": "frame",
+                  "x": 1784,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_216",
+          "name": "标题栏（宿主绘制）",
+          "type": "frame",
+          "x": 1760,
+          "y": 0,
+          "width": 100,
+          "height": 38,
+          "children": [
+            {
+              "id": "fig_217",
+              "name": "x",
+              "type": "frame",
+              "x": 2668,
+              "y": 11,
+              "width": 16,
+              "height": 16,
+              "children": [
+                {
+                  "id": "fig_218",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 2672,
+                  "y": 15,
+                  "width": 8,
+                  "height": 8
+                }
+              ]
+            },
+            {
+              "id": "fig_219",
+              "name": "Esc 返回",
+              "type": "text",
+              "x": 2616,
+              "y": 11.5,
+              "width": 44,
+              "height": 15
+            },
+            {
+              "id": "fig_220",
+              "name": "JSON 工具",
+              "type": "text",
+              "x": 1804,
+              "y": 10.5,
+              "width": 100,
+              "height": 17
+            },
+            {
+              "id": "fig_221",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1776,
+              "y": 9,
+              "width": 20,
+              "height": 20,
+              "children": [
+                {
+                  "id": "fig_222",
+                  "name": "braces",
+                  "type": "frame",
+                  "x": 1779.5,
+                  "y": 12.5,
+                  "width": 13,
+                  "height": 13
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fig_224",
+      "name": "JSON 工具 · 文本视图 · 亮色",
+      "type": "frame",
+      "x": 760,
+      "y": 0,
+      "width": 940,
+      "height": 620,
+      "children": [
+        {
+          "id": "fig_225",
+          "name": "底栏",
+          "type": "frame",
+          "x": 760,
+          "y": 582,
+          "width": 100,
+          "height": 38,
+          "children": [
+            {
+              "id": "fig_226",
+              "name": "本地处理 · 不保存内容",
+              "type": "text",
+              "x": 1565,
+              "y": 593,
+              "width": 119,
+              "height": 16
+            },
+            {
+              "id": "fig_227",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1465,
+              "y": 591,
+              "width": 88,
+              "height": 20,
+              "children": [
+                {
+                  "id": "fig_228",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1519,
+                  "y": 591,
+                  "width": 34,
+                  "height": 20
+                },
+                {
+                  "id": "fig_230",
+                  "name": "宽松模式",
+                  "type": "text",
+                  "x": 1465,
+                  "y": 593,
+                  "width": 48,
+                  "height": 16
+                }
+              ]
+            },
+            {
+              "id": "fig_231",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1053,
+              "y": 600.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_232",
+              "name": "深度 2 · 8 个键 · 118 B → 171 B",
+              "type": "text",
+              "x": 876,
+              "y": 593,
+              "width": 165,
+              "height": 16
+            },
+            {
+              "id": "fig_233",
+              "name": "有效 JSON",
+              "type": "text",
+              "x": 803,
+              "y": 593,
+              "width": 61,
+              "height": 16
+            },
+            {
+              "id": "fig_234",
+              "name": "circle-check",
+              "type": "frame",
+              "x": 776,
+              "y": 593.5,
+              "width": 15,
+              "height": 15,
+              "children": [
+                {
+                  "id": "fig_235",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 781,
+                  "y": 599.13,
+                  "width": 5,
+                  "height": 3.430000066757202
+                },
+                {
+                  "id": "fig_236",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 777.25,
+                  "y": 594.75,
+                  "width": 12.5,
+                  "height": 12.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_237",
+          "name": "Frame",
+          "type": "frame",
+          "x": 760,
+          "y": 581,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_238",
+          "name": "编辑区",
+          "type": "frame",
+          "x": 760,
+          "y": 87,
+          "width": 100,
+          "height": 100,
+          "children": [
+            {
+              "id": "fig_239",
+              "name": "输出",
+              "type": "frame",
+              "x": 1230.5,
+              "y": 87,
+              "width": 100,
+              "height": 100,
+              "children": [
+                {
+                  "id": "fig_240",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1230.5,
+                  "y": 116,
+                  "width": 100,
+                  "height": 336
+                },
+                {
+                  "id": "fig_297",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1230.5,
+                  "y": 87,
+                  "width": 100,
+                  "height": 29
+                }
+              ]
+            },
+            {
+              "id": "fig_299",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1229.5,
+              "y": 87,
+              "width": 1,
+              "height": 100
+            },
+            {
+              "id": "fig_300",
+              "name": "输入",
+              "type": "frame",
+              "x": 760,
+              "y": 87,
+              "width": 100,
+              "height": 100,
+              "children": [
+                {
+                  "id": "fig_301",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 760,
+                  "y": 116,
+                  "width": 100,
+                  "height": 24
+                },
+                {
+                  "id": "fig_306",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 760,
+                  "y": 87,
+                  "width": 100,
+                  "height": 29
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_308",
+          "name": "Frame",
+          "type": "frame",
+          "x": 760,
+          "y": 86,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_309",
+          "name": "工具栏",
+          "type": "frame",
+          "x": 760,
+          "y": 38,
+          "width": 100,
+          "height": 48,
+          "children": [
+            {
+              "id": "fig_310",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1578,
+              "y": 47,
+              "width": 110,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_311",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1639,
+                  "y": 49,
+                  "width": 47,
+                  "height": 26
+                },
+                {
+                  "id": "fig_316",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1580,
+                  "y": 49,
+                  "width": 59,
+                  "height": 26
+                }
+              ]
+            },
+            {
+              "id": "fig_321",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1507,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_322",
+                  "name": "复制",
+                  "type": "text",
+                  "x": 1536,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_323",
+                  "name": "copy",
+                  "type": "frame",
+                  "x": 1517,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_326",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1436,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_327",
+                  "name": "粘贴",
+                  "type": "text",
+                  "x": 1465,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_328",
+                  "name": "clipboard-paste",
+                  "type": "frame",
+                  "x": 1446,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_332",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1263,
+              "y": 61.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_333",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1162,
+              "y": 47,
+              "width": 95,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_334",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1216,
+                  "y": 49,
+                  "width": 39,
+                  "height": 26
+                },
+                {
+                  "id": "fig_336",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1190,
+                  "y": 49,
+                  "width": 26,
+                  "height": 26
+                },
+                {
+                  "id": "fig_338",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 1164,
+                  "y": 49,
+                  "width": 26,
+                  "height": 26
+                }
+              ]
+            },
+            {
+              "id": "fig_340",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1155,
+              "y": 52,
+              "width": 1,
+              "height": 20
+            },
+            {
+              "id": "fig_341",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1086,
+              "y": 47,
+              "width": 63,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_342",
+                  "name": "chevron-down",
+                  "type": "frame",
+                  "x": 1126,
+                  "y": 55.5,
+                  "width": 13,
+                  "height": 13
+                },
+                {
+                  "id": "fig_344",
+                  "name": "转义",
+                  "type": "text",
+                  "x": 1096,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                }
+              ]
+            },
+            {
+              "id": "fig_345",
+              "name": "Frame",
+              "type": "frame",
+              "x": 1002,
+              "y": 47,
+              "width": 78,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_346",
+                  "name": "排序键",
+                  "type": "text",
+                  "x": 1031,
+                  "y": 53.5,
+                  "width": 39,
+                  "height": 17
+                },
+                {
+                  "id": "fig_347",
+                  "name": "arrow-down-a-z",
+                  "type": "frame",
+                  "x": 1012,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_349",
+              "name": "Frame",
+              "type": "frame",
+              "x": 931,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_350",
+                  "name": "校验",
+                  "type": "text",
+                  "x": 960,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_351",
+                  "name": "shield-check",
+                  "type": "frame",
+                  "x": 941,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_354",
+              "name": "Frame",
+              "type": "frame",
+              "x": 860,
+              "y": 47,
+              "width": 65,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_355",
+                  "name": "压缩",
+                  "type": "text",
+                  "x": 889,
+                  "y": 53.5,
+                  "width": 26,
+                  "height": 17
+                },
+                {
+                  "id": "fig_356",
+                  "name": "minimize-2",
+                  "type": "frame",
+                  "x": 870,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_358",
+              "name": "Frame",
+              "type": "frame",
+              "x": 772,
+              "y": 47,
+              "width": 82,
+              "height": 30,
+              "children": [
+                {
+                  "id": "fig_359",
+                  "name": "格式化",
+                  "type": "text",
+                  "x": 803,
+                  "y": 53.5,
+                  "width": 39,
+                  "height": 17
+                },
+                {
+                  "id": "fig_360",
+                  "name": "align-left",
+                  "type": "frame",
+                  "x": 784,
+                  "y": 55,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_362",
+          "name": "标题栏（宿主绘制）",
+          "type": "frame",
+          "x": 760,
+          "y": 0,
+          "width": 100,
+          "height": 38,
+          "children": [
+            {
+              "id": "fig_363",
+              "name": "x",
+              "type": "frame",
+              "x": 1668,
+              "y": 11,
+              "width": 16,
+              "height": 16,
+              "children": [
+                {
+                  "id": "fig_364",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 1672,
+                  "y": 15,
+                  "width": 8,
+                  "height": 8
+                }
+              ]
+            },
+            {
+              "id": "fig_365",
+              "name": "Esc 返回",
+              "type": "text",
+              "x": 1616,
+              "y": 11.5,
+              "width": 44,
+              "height": 15
+            },
+            {
+              "id": "fig_366",
+              "name": "JSON 工具",
+              "type": "text",
+              "x": 804,
+              "y": 10.5,
+              "width": 100,
+              "height": 17
+            },
+            {
+              "id": "fig_367",
+              "name": "Frame",
+              "type": "frame",
+              "x": 776,
+              "y": 9,
+              "width": 20,
+              "height": 20,
+              "children": [
+                {
+                  "id": "fig_368",
+                  "name": "braces",
+                  "type": "frame",
+                  "x": 779.5,
+                  "y": 12.5,
+                  "width": 13,
+                  "height": 13
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fig_370",
+      "name": "快速处理 · 主面板",
+      "type": "frame",
+      "x": 0,
+      "y": 0,
+      "width": 680,
+      "height": 399,
+      "children": [
+        {
+          "id": "fig_371",
+          "name": "底部栏",
+          "type": "frame",
+          "x": 0,
+          "y": 363,
+          "width": 100,
+          "height": 36,
+          "children": [
+            {
+              "id": "fig_372",
+              "name": "本地处理，不联网",
+              "type": "text",
+              "x": 566,
+              "y": 373,
+              "width": 96,
+              "height": 16
+            },
+            {
+              "id": "fig_373",
+              "name": "Frame",
+              "type": "frame",
+              "x": 244,
+              "y": 380.5,
+              "width": 100,
+              "height": 1
+            },
+            {
+              "id": "fig_374",
+              "name": "Tab 更多操作",
+              "type": "text",
+              "x": 155,
+              "y": 373,
+              "width": 73,
+              "height": 16
+            },
+            {
+              "id": "fig_375",
+              "name": "Enter 复制",
+              "type": "text",
+              "x": 82,
+              "y": 373,
+              "width": 57,
+              "height": 16
+            },
+            {
+              "id": "fig_376",
+              "name": "↑↓ 选择",
+              "type": "text",
+              "x": 18,
+              "y": 373,
+              "width": 48,
+              "height": 16
+            }
+          ]
+        },
+        {
+          "id": "fig_377",
+          "name": "Frame",
+          "type": "frame",
+          "x": 0,
+          "y": 362,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_378",
+          "name": "结果列表",
+          "type": "frame",
+          "x": 0,
+          "y": 56,
+          "width": 100,
+          "height": 306,
+          "children": [
+            {
+              "id": "fig_379",
+              "name": "结果",
+              "type": "frame",
+              "x": 8,
+              "y": 300,
+              "width": 100,
+              "height": 54,
+              "children": [
+                {
+                  "id": "fig_380",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 68,
+                  "y": 309,
+                  "width": 100,
+                  "height": 36
+                },
+                {
+                  "id": "fig_383",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 20,
+                  "y": 310,
+                  "width": 34,
+                  "height": 34
+                }
+              ]
+            },
+            {
+              "id": "fig_386",
+              "name": "结果",
+              "type": "frame",
+              "x": 8,
+              "y": 244,
+              "width": 100,
+              "height": 54,
+              "children": [
+                {
+                  "id": "fig_387",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 68,
+                  "y": 253,
+                  "width": 100,
+                  "height": 36
+                },
+                {
+                  "id": "fig_390",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 20,
+                  "y": 254,
+                  "width": 34,
+                  "height": 34
+                }
+              ]
+            },
+            {
+              "id": "fig_393",
+              "name": "结果 · 选中",
+              "type": "frame",
+              "x": 8,
+              "y": 93,
+              "width": 100,
+              "height": 149,
+              "children": [
+                {
+                  "id": "fig_394",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 591,
+                  "y": 105,
+                  "width": 69,
+                  "height": 21
+                },
+                {
+                  "id": "fig_396",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 74,
+                  "y": 105,
+                  "width": 100,
+                  "height": 125
+                },
+                {
+                  "id": "fig_409",
+                  "name": "Frame",
+                  "type": "frame",
+                  "x": 20,
+                  "y": 105,
+                  "width": 40,
+                  "height": 40
+                }
+              ]
+            },
+            {
+              "id": "fig_412",
+              "name": "Frame",
+              "type": "frame",
+              "x": 8,
+              "y": 64,
+              "width": 100,
+              "height": 27,
+              "children": [
+                {
+                  "id": "fig_413",
+                  "name": "JSON 工具",
+                  "type": "text",
+                  "x": 18,
+                  "y": 70,
+                  "width": 56,
+                  "height": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fig_414",
+          "name": "Frame",
+          "type": "frame",
+          "x": 0,
+          "y": 55,
+          "width": 100,
+          "height": 1
+        },
+        {
+          "id": "fig_415",
+          "name": "搜索栏",
+          "type": "frame",
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 55,
+          "children": [
+            {
+              "id": "fig_416",
+              "name": "Frame",
+              "type": "frame",
+              "x": 588,
+              "y": 16,
+              "width": 74,
+              "height": 23,
+              "children": [
+                {
+                  "id": "fig_417",
+                  "name": "JSON",
+                  "type": "text",
+                  "x": 618,
+                  "y": 20,
+                  "width": 34,
+                  "height": 15
+                },
+                {
+                  "id": "fig_418",
+                  "name": "braces",
+                  "type": "frame",
+                  "x": 598,
+                  "y": 20.5,
+                  "width": 14,
+                  "height": 14
+                }
+              ]
+            },
+            {
+              "id": "fig_420",
+              "name": "{ \"name\": \"openTools\", \"version\": 1, \"tags\": [\"go\", \"wasm\"] }",
+              "type": "text",
+              "x": 52,
+              "y": 16.5,
+              "width": 100,
+              "height": 22
+            },
+            {
+              "id": "fig_421",
+              "name": "search",
+              "type": "frame",
+              "x": 18,
+              "y": 16.5,
+              "width": 22,
+              "height": 22,
+              "children": [
+                {
+                  "id": "fig_422",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 20.75,
+                  "y": 19.25,
+                  "width": 14.670000076293945,
+                  "height": 14.664999961853027
+                },
+                {
+                  "id": "fig_423",
+                  "name": "path",
+                  "type": "rectangle",
+                  "x": 33.269999999999996,
+                  "y": 31.77,
+                  "width": 3.9800000190734863,
+                  "height": 3.9800000190734863
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
