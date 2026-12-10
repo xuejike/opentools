@@ -1,0 +1,54 @@
+<template name="panel">
+  <column fill>
+    <!-- 搜索框 -->
+    <row padding="16 18" gap="12" align="center">
+      <icon name="search" size="20" :color="theme.textMuted" />
+      <text-input v-model="query" bind="input" bare grow="1" font-size="22"
+                  placeholder="搜索应用..." label="搜索"
+                  @change="requestSearch" @submit="openSelected" />
+    </row>
+    <divider />
+
+    <!-- 结果列表 -->
+    <list state="list" :count="resultCount()" grow="1" padding="6" @submit="openSelected">
+      <item>
+        <row padding="6 10" gap="12" align="center" radius="8" :background="rowBackground(i)">
+          <!-- 应用图标 -->
+          <avatar v-if="!hasIcon(i)" :label="appName(i)" size="28" :color="rowMuted(i)" />
+          <image v-else :handle="iconHandle(i)" width="28" height="28" />
+          <column grow="1" gap="1">
+            <text single-line :color="rowText(i)">{{ appName(i) }}</text>
+            <text font-size="11" single-line :color="rowMuted(i)">{{ appPath(i) }}</text>
+          </column>
+        </row>
+      </item>
+      <empty>
+        <text :color="theme.textMuted" padding="16">{{ emptyMessage() }}</text>
+      </empty>
+    </list>
+
+    <divider />
+
+    <!-- 底部提示 -->
+    <row padding="8 16" gap="16">
+      <text font-size="11" :color="theme.textMuted" grow="1">{{ shortcutText() }} 呼出/隐藏</text>
+      <text font-size="11" :color="theme.textMuted">↑↓ 选择   ↵ 打开   Esc 关闭</text>
+    </row>
+  </column>
+</template>
+
+<shortcuts>
+  <!-- Esc：有搜索词时清空，否则隐藏面板 -->
+  <shortcut key="Escape" :when="queryText() != ''" @press="clearQuery" />
+  <shortcut key="Escape" :when="queryText() == ''" @press="hidePanel" />
+  
+  <!-- 方向键移动 -->
+  <shortcut key="Down" @press="moveNext" />
+  <shortcut key="Up" @press="movePrev" />
+  
+  <!-- Enter 打开 -->
+  <shortcut key="Enter" @press="openSelected" />
+  
+  <!-- Cmd+Q 退出 -->
+  <shortcut mod="Cmd" key="Q" global @press="quit" />
+</shortcuts>
