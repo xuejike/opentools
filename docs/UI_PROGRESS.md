@@ -110,13 +110,13 @@
 
 ### 高优先级
 
-#### 1. DSL 组件实现
-- [ ] `text-area` - 多行文本输入（虚拟化、decorations、行号）
-- [ ] `tree` / `tree-item` - 树视图
-- [ ] `code-view` - 代码视图（语法高亮）
-- [ ] `key-capture` - 快捷键录制
-- [ ] `menu` / `menu-item` - 菜单
-- [ ] `tooltip` - 工具提示
+#### 1. DSL 组件实现 ✅
+- [x] `text-area` - 多行文本输入（行号、只读、等宽字体）
+- [x] `tree` / `tree-item` - 树视图（展开/收起、选中、懒加载）
+- [x] `code-view` - 代码视图（语法高亮、行号、高亮行）
+- [x] `key-capture` - 快捷键录制
+- [x] `menu` / `menu-item` - 上下文菜单（图标、快捷键提示、分隔线）
+- [x] `tooltip` - 工具提示
 
 #### 2. 主面板 UI 完善
 - [ ] 对照 `UI.fig` Page 1 完善主面板亮暗主题
@@ -172,6 +172,10 @@ internal/shell/
 
 internal/vm/
 └── quickprocess.go          # 快速处理 ViewModel
+
+internal/dslcomponents/
+├── components.go            # 自定义 DSL 组件实现
+└── doc.go                   # 组件使用文档
 ```
 
 ### 修改文件
