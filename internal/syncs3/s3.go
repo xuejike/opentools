@@ -183,7 +183,20 @@ type Object struct {
 }
 
 // ListObjects 列出对象。
+// 优先使用 ListObjectsV2，失败时回退到 V1。
 func (c *Client) ListObjects(prefix string, maxKeys int) ([]Object, error) {
+	// 先尝试 V2
+	objects, err := c.listObjectsV2(prefix, maxKeys)
+	if err == nil {
+		return objects, nil
+	}
+	
+	// V2 失败，回退到 V1
+	return c.listObjectsV1(prefix, maxKeys)
+}
+
+// listObjectsV2 使用 ListObjectsV2 API。
+func (c *Client) listObjectsV2(prefix string, maxKeys int) ([]Object, error) {
 	path := c.bucketPath()
 	
 	params := url.Values{}
@@ -212,8 +225,8 @@ func (c *Client) ListObjects(prefix string, maxKeys int) ([]Object, error) {
 		return nil, c.handleErrorResponse(resp)
 	}
 	
-	// 解析响应
-	var result ListBucketResult
+	// 解析 V2 响应
+	var result ListBucketResultV2
 	if err := xml.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, fmt.Errorf("decode response: %w", err)
 	}
@@ -237,8 +250,72 @@ func (c *Client) ListObjects(prefix string, maxKeys int) ([]Object, error) {
 	return objects, nil
 }
 
-// ListBucketResult S3 列表响应。
-type ListBucketResult struct {
+// listObjectsV1 使用 ListObjects API（回退）。
+func (c *Client) listObjectsV1(prefix string, maxKeys int) ([]Object, error) {
+	path := c.bucketPath()
+	
+	params := url.Values{}
+	if prefix != "" {
+		params.Set("prefix", c.config.Prefix+prefix)
+	} else if c.config.Prefix != "" {
+		params.Set("prefix", c.config.Prefix)
+	}
+	if maxKeys > 0 {
+		params.Set("max-keys", fmt.Sprintf("%d", maxKeys))
+	}
+	
+	req, err := c.newRequest("GET", path+"?"+params.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	
+	resp, err := c.config.HTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRequestFailed, err)
+	}
+	defer resp.Body.Close()
+	
+	if resp.StatusCode != http.StatusOK {
+		return nil, c.handleErrorResponse(resp)
+	}
+	
+	// 解析 V1 响应
+	var result ListBucketResultV1
+	if err := xml.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("decode response: %w", err)
+	}
+	
+	objects := make([]Object, len(result.Contents))
+	for i, obj := range result.Contents {
+		key := obj.Key
+		// 移除前缀
+		if c.config.Prefix != "" && strings.HasPrefix(key, c.config.Prefix) {
+			key = key[len(c.config.Prefix):]
+		}
+		
+		objects[i] = Object{
+			Key:          key,
+			Size:         obj.Size,
+			LastModified: obj.LastModified,
+			ETag:         obj.ETag,
+		}
+	}
+	
+	return objects, nil
+}
+
+// ListBucketResultV2 S3 ListObjectsV2 响应。
+type ListBucketResultV2 struct {
+	Contents []struct {
+		Key          string    `xml:"Key"`
+		LastModified time.Time `xml:"LastModified"`
+		ETag         string    `xml:"ETag"`
+		Size         int64     `xml:"Size"`
+	} `xml:"Contents"`
+}
+
+// ListBucketResultV1 S3 ListObjects V1 响应。
+type ListBucketResultV1 struct {
 	Contents []struct {
 		Key          string    `xml:"Key"`
 		LastModified time.Time `xml:"LastModified"`
