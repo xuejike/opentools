@@ -9,26 +9,28 @@
     </row>
 
     <!-- 结果列表（有数据时显示） -->
-    <divider v-if="resultCount() > 0" />
-    <list v-if="resultCount() > 0" state="list" :count="resultCount()" grow="1" padding="6" @submit="openSelected">
-      <item>
-        <row padding="6 10" gap="12" align="center" radius="8" :background="rowBackground(i)">
-          <!-- 应用图标 -->
-          <avatar v-if="!hasIcon(i)" :label="appName(i)" size="28" :color="rowMuted(i)" />
-          <image v-else :handle="iconHandle(i)" width="28" height="28" />
-          <column grow="1" gap="1">
-            <text single-line :color="rowText(i)">{{ appName(i) }}</text>
-            <text font-size="11" single-line :color="rowMuted(i)">{{ appPath(i) }}</text>
-          </column>
-        </row>
-      </item>
-    </list>
-    <divider v-if="resultCount() > 0" />
-    <!-- 底部提示 -->
-    <row v-if="resultCount() > 0" padding="8 16" gap="16">
-      <text font-size="11" :color="theme.textMuted" grow="1">{{ shortcutText() }} 呼出/隐藏</text>
-      <text font-size="11" :color="theme.textMuted">↑↓ 选择   ↵ 打开   Esc 关闭</text>
-    </row>
+    <box v-if="hasResults()">
+      <divider />
+      <list state="list" :count="resultCount()" grow="1" padding="6" @submit="openSelected">
+        <item>
+          <row padding="6 10" gap="12" align="center" radius="8" :background="rowBackground(i)">
+            <!-- 应用图标 -->
+            <avatar v-if="!hasIcon(i)" :label="appName(i)" size="28" :color="rowMuted(i)" />
+            <image v-else :handle="iconHandle(i)" width="28" height="28" />
+            <column grow="1" gap="1">
+              <text single-line :color="rowText(i)">{{ appName(i) }}</text>
+              <text font-size="11" single-line :color="rowMuted(i)">{{ appPath(i) }}</text>
+            </column>
+          </row>
+        </item>
+      </list>
+      <divider />
+      <!-- 底部提示 -->
+      <row padding="8 16" gap="16">
+        <text font-size="11" :color="theme.textMuted" grow="1">{{ shortcutText() }} 呼出/隐藏</text>
+        <text font-size="11" :color="theme.textMuted">↑↓ 选择   ↵ 打开   Esc 关闭</text>
+      </row>
+    </box>
   </column>
 </template>
 

@@ -57,6 +57,11 @@ func (vm *LauncherVM) ApplyTheme(c *ui.Context) {
 	vm.t = c.Theme()
 }
 
+// HasResults 是否有搜索结果（用于 v-if 条件渲染）。
+func (vm *LauncherVM) HasResults() bool {
+	return vm.d.ResultCount() > 0
+}
+
 // --- 动态查询函数（模板表达式调用，始终读取宿主当前状态） ---
 
 // QueryText 当前搜索词（用于条件表达式）。
