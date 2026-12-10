@@ -1,0 +1,83 @@
+<template name="install-confirm" auto-height>
+  <!-- 安装确认对话框 -->
+  <column>
+    <!-- 头部 -->
+    <column padding="22">
+      <!-- 警告条 -->
+      <row v-if="!isVerified" padding="10 12" gap="12" align="center" 
+           radius="8" background="#fef3c7">
+        <icon name="triangle-alert" size="18" color="#d97706" />
+        <text font-size="12" color="#92400e">
+          {{ unverifiedMessage }}
+        </text>
+      </row>
+
+      <!-- 插件信息 -->
+      <row padding="0 0 0 0" gap="16" align="center">
+        <box width="52" height="52" radius="12" :background="theme.surfaceHover">
+          <icon :name="pluginIcon" size="28" :color="theme.accent" />
+        </box>
+        <column gap="4" grow="1">
+          <text font-size="18" font-weight="600">{{ pluginName }}</text>
+          <text font-size="12" :color="theme.textMuted">{{ pluginMeta }}</text>
+        </column>
+        <!-- 签名标记 -->
+        <row v-if="isSigned" gap="4" align="center">
+          <icon name="badge-check" size="13" color="#22c55e" />
+          <text font-size="12" color="#22c55e">已签名</text>
+        </row>
+      </row>
+    </column>
+
+    <divider />
+
+    <!-- 权限列表 -->
+    <column padding="22">
+      <text font-size="13" font-weight="600" padding="0 0 12 0">
+        此插件请求以下权限
+      </text>
+
+      <list :count="permCount">
+        <item>
+          <row padding="8 0" gap="12" align="center">
+            <icon :name="permIcon(i)" size="18" :color="permIconColor(i)" />
+            <column grow="1" gap="2">
+              <text font-size="13">{{ permTitle(i) }}</text>
+              <text font-size="11" :color="theme.textMuted">{{ permDesc(i) }}</text>
+            </column>
+            <badge :variant="permRisk(i)" :label="permRiskLabel(i)" />
+          </row>
+        </item>
+      </list>
+
+      <!-- 安全提示 -->
+      <row padding="12 0 0 0" gap="8" align="start">
+        <icon name="shield-check" size="15" :color="theme.textMuted" />
+        <text font-size="11" :color="theme.textMuted">
+          不请求网络和文件权限。密码管理器标记为保密的内容不会投递给插件。
+        </text>
+      </row>
+    </column>
+
+    <divider />
+
+    <!-- 确认勾选（未验证时） -->
+    <row v-if="!isVerified" padding="12 22" gap="12" align="center">
+      <checkbox v-model="acceptRisk" />
+      <text font-size="12">我了解这是未验证的插件，愿意承担风险</text>
+    </row>
+
+    <divider />
+
+    <!-- 操作按钮 -->
+    <row padding="16 22" gap="12" justify="end">
+      <text font-size="11" :color="theme.textMuted" grow="1">
+        安装后可在"设置 → 权限"中随时撤销
+      </text>
+      <button variant="ghost" @click="cancel">取消</button>
+      <button variant="primary" @click="confirm" :disabled="!canInstall">
+        {{ isVerified ? '安装并授权' : '仍然安装' }}
+      </button>
+    </row>
+  </column>
+</template>

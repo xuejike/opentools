@@ -1,0 +1,260 @@
+<template name="sync-settings" auto-height>
+  <!-- 同步设置 -->
+  <row fill="parent">
+    <!-- 左侧栏 -->
+    <column width="200" fill="parent" :background="theme.surface">
+      <scroll grow="1">
+        <column padding="12" gap="2">
+          <text font-size="12" font-weight="600" padding="0 0 8 0">设置</text>
+
+          <list :count="settingItemCount">
+            <item>
+              <row gap="12" align="center" height="34" padding="0 12" radius="6"
+                   :background="isSettingActive(i) ? theme.accentAlpha : 'transparent'"
+                   @click="selectSetting(i)">
+                <icon :name="settingIcon(i)" size="16"
+                      :color="isSettingActive(i) ? theme.accent : theme.textMuted" />
+                <text font-size="13"
+                      :color="isSettingActive(i) ? theme.accent : theme.text">
+                  {{ settingName(i) }}
+                </text>
+              </row>
+            </item>
+          </list>
+        </column>
+      </scroll>
+    </column>
+
+    <divider vertical />
+
+    <!-- 右侧内容 -->
+    <column grow="1" fill="parent">
+      <!-- 同步设置 - 选择后端 -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 0" grow="1">
+        <column padding="28" gap="20">
+          <text font-size="22" font-weight="700">同步</text>
+          <text font-size="13" :color="theme.textMuted">
+            在多台电脑之间同步设置和插件列表。数据在本机加密后再上传，服务端只能看到密文。
+          </text>
+
+          <text font-size="14" font-weight="600">选择同步后端</text>
+
+          <!-- WebDAV -->
+          <row gap="16" align="center" padding="16" radius="12"
+               :background="selectedBackend === 'webdav' ? theme.accentAlpha : theme.surfaceHover"
+               @click="selectBackend('webdav')">
+            <box width="44" height="44" radius="10" :background="theme.surface">
+              <icon name="server" size="24" :color="theme.accent" />
+            </box>
+            <column gap="2" grow="1">
+              <text font-size="14" font-weight="600">WebDAV</text>
+              <text font-size="12" :color="theme.textMuted">
+                坚果云、Nextcloud 等兼容服务
+              </text>
+            </column>
+            <icon v-if="selectedBackend === 'webdav'" name="circle-check" size="22" 
+                  :color="theme.accent" />
+            <icon v-else name="circle" size="22" :color="theme.textMuted" />
+          </row>
+
+          <!-- S3 -->
+          <row gap="16" align="center" padding="16" radius="12"
+               :background="selectedBackend === 's3' ? theme.accentAlpha : theme.surfaceHover"
+               @click="selectBackend('s3')">
+            <box width="44" height="44" radius="10" :background="theme.surface">
+              <icon name="database" size="24" :color="theme.accent" />
+            </box>
+            <column gap="2" grow="1">
+              <text font-size="14" font-weight="600">S3</text>
+              <text font-size="12" :color="theme.textMuted">
+                七牛云、MinIO 等 S3 兼容存储
+              </text>
+            </column>
+            <icon v-if="selectedBackend === 's3'" name="circle-check" size="22"
+                  :color="theme.accent" />
+            <icon v-else name="circle" size="22" :color="theme.textMuted" />
+          </row>
+
+          <!-- Git -->
+          <row gap="16" align="center" padding="16" radius="12"
+               :background="selectedBackend === 'git' ? theme.accentAlpha : theme.surfaceHover"
+               @click="selectBackend('git')">
+            <box width="44" height="44" radius="10" :background="theme.surface">
+              <icon name="git-branch" size="24" :color="theme.accent" />
+            </box>
+            <column gap="2" grow="1">
+              <text font-size="14" font-weight="600">Git</text>
+              <text font-size="12" :color="theme.textMuted">
+                Gitee、GitHub 等 Git 仓库
+              </text>
+            </column>
+            <icon v-if="selectedBackend === 'git'" name="circle-check" size="22"
+                  :color="theme.accent" />
+            <icon v-else name="circle" size="22" :color="theme.textMuted" />
+          </row>
+
+          <!-- 底部提示与按钮 -->
+          <spacer height="40" />
+          <row gap="8" align="center">
+            <icon name="lock" size="15" :color="theme.textMuted" />
+            <text font-size="11" :color="theme.textMuted">
+              端到端加密：同步口令只保存在本机的系统凭据库，忘记后无法找回数据。
+            </text>
+          </row>
+          <row justify="end">
+            <button variant="primary" @click="nextStep" :disabled="!selectedBackend">
+              下一步
+            </button>
+          </row>
+        </column>
+      </scroll>
+
+      <!-- 同步设置 - 配置后端 -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 1" grow="1">
+        <column padding="28" gap="20">
+          <!-- 返回 -->
+          <row gap="8" align="center" @click="prevStep">
+            <icon name="chevron-left" size="18" :color="theme.textMuted" />
+            <text font-size="18" font-weight="700">配置 · {{ backendName }} WebDAV</text>
+          </row>
+
+          <!-- 服务地址 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">服务地址</text>
+            <text-input v-model="serverUrl" bind="input" grow="1" font-size="13"
+                        placeholder="https://dav.jianguoyun.com/dav/" />
+          </column>
+
+          <!-- 用户名 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">用户名</text>
+            <text-input v-model="username" bind="input" grow="1" font-size="13"
+                        placeholder="your@email.com" />
+          </column>
+
+          <!-- 密码 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">密码</text>
+            <text-input v-model="password" bind="input" grow="1" font-size="13"
+                        placeholder="应用密码" type="password" />
+          </column>
+
+          <!-- 同步目录 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">同步目录</text>
+            <text-input v-model="syncDir" bind="input" grow="1" font-size="13"
+                        placeholder="/openTools/" />
+          </column>
+
+          <!-- 提示 -->
+          <row gap="8" align="start" padding="12" radius="8" :background="theme.surfaceHover">
+            <icon name="info" size="15" :color="theme.accent" />
+            <column gap="4" grow="1">
+              <text font-size="12">
+                密码需在坚果云网页版的"安全选项 → 第三方应用管理"里生成，不是登录密码（菜单名以官方为准）。
+              </text>
+              <button variant="ghost">
+                <text font-size="11" :color="theme.accent">查看步骤</text>
+              </button>
+            </column>
+          </row>
+
+          <!-- 测试连接 -->
+          <row gap="12" align="center">
+            <button variant="outline" @click="testConnection">
+              <icon name="plug-zap" size="15" />
+              <text>测试连接</text>
+            </button>
+            <text v-if="testDone" font-size="12" :color="theme.textMuted">
+              已完成测试，耗时 {{ testDuration }}
+            </text>
+          </row>
+
+          <!-- 测试结果 -->
+          <column v-if="testDone" gap="8" padding="12" radius="8" :background="theme.surfaceHover">
+            <row v-for="r in testResults" gap="8" align="center">
+              <icon :name="r.ok ? 'circle-check' : 'circle-x'" size="16"
+                    :color="r.ok ? '#22c55e' : '#ef4444'" />
+              <text font-size="12" :color="r.ok ? theme.text : '#ef4444'">{{ r.text }}</text>
+            </row>
+            <row v-if="testWarning" gap="8" align="center">
+              <icon name="triangle-alert" size="16" color="#d97706" />
+              <text font-size="12" color="#d97706">{{ testWarning }}</text>
+            </row>
+          </column>
+
+          <!-- 底部按钮 -->
+          <row justify="end" gap="12">
+            <button variant="ghost" @click="prevStep">上一步</button>
+            <button variant="primary" @click="nextStep" :disabled="!canProceed">
+              下一步：设置同步口令
+            </button>
+          </row>
+        </column>
+      </scroll>
+
+      <!-- 其他设置页面占位 -->
+      <scroll v-if="activeSetting === 'general'" grow="1" padding="28">
+        <column gap="16">
+          <text font-size="22" font-weight="700">通用</text>
+          <row gap="16" align="center">
+            <column grow="1" gap="2">
+              <text font-size="13" font-weight="500">开机自启</text>
+              <text font-size="11" :color="theme.textMuted">系统启动时自动运行</text>
+            </column>
+            <switch v-model="autoStart" />
+          </row>
+          <row gap="16" align="center">
+            <column grow="1" gap="2">
+              <text font-size="13" font-weight="500">语言</text>
+            </column>
+            <select v-model="language" :options="langOptions" />
+          </row>
+          <row gap="16" align="center">
+            <column grow="1" gap="2">
+              <text font-size="13" font-weight="500">自动更新</text>
+            </column>
+            <switch v-model="autoUpdate" />
+          </row>
+        </column>
+      </scroll>
+
+      <scroll v-if="activeSetting === 'shortcuts'" grow="1" padding="28">
+        <column gap="16">
+          <text font-size="22" font-weight="700">快捷键</text>
+          <text font-size="13" :color="theme.textMuted">配置全局快捷键</text>
+        </column>
+      </scroll>
+
+      <scroll v-if="activeSetting === 'plugins'" grow="1" padding="28">
+        <column gap="16">
+          <text font-size="22" font-weight="700">插件</text>
+          <text font-size="13" :color="theme.textMuted">管理已安装的插件</text>
+        </column>
+      </scroll>
+
+      <scroll v-if="activeSetting === 'permissions'" grow="1" padding="28">
+        <column gap="16">
+          <text font-size="22" font-weight="700">权限</text>
+          <text font-size="13" :color="theme.textMuted">管理插件权限</text>
+        </column>
+      </scroll>
+
+      <scroll v-if="activeSetting === 'developer'" grow="1" padding="28">
+        <column gap="16">
+          <text font-size="22" font-weight="700">开发者</text>
+          <text font-size="13" :color="theme.textMuted">开发者选项</text>
+        </column>
+      </scroll>
+
+      <scroll v-if="activeSetting === 'about'" grow="1" padding="28">
+        <column gap="16">
+          <text font-size="22" font-weight="700">关于</text>
+          <text font-size="13" :color="theme.textMuted">
+            openTools v0.1.0 · MIT License
+          </text>
+        </column>
+      </scroll>
+    </column>
+  </row>
+</template>

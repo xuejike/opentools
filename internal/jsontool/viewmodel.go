@@ -266,18 +266,7 @@ func (vm *ViewModel) OnTreeExpand(path string) {
 	// 由宿主处理
 }
 
-// TreeNode 树节点（导出给模板使用）。
-type TreeNode struct {
-	Key        string      `json:"key"`
-	Value      interface{} `json:"value"`
-	Type       string      `json:"type"`
-	Path       string      `json:"path"`
-	Children   []*TreeNode `json:"children,omitempty"`
-	Expanded   bool        `json:"expanded"`
-	ChildCount int         `json:"childCount,omitempty"`
-}
-
-// MarshalJSON 自定义序列化。
+// MarshalJSON 自定义序列化（为 TreeNode 添加 ValueDisplay 字段）。
 func (n *TreeNode) MarshalJSON() ([]byte, error) {
 	type Alias TreeNode
 	return json.Marshal(&struct {

@@ -1,0 +1,53 @@
+<template name="plugin-list" auto-height>
+  <!-- list 模式：插件子输入框 + 结果列表 -->
+  <column>
+    <!-- 标题栏（宿主绘制，这里只占位） -->
+    <row padding="12 16" height="38" gap="12" align="center" :background="theme.surface">
+      <icon :name="pluginIcon" size="20" :color="theme.accent" />
+      <text font-size="14" font-weight="600" grow="1">{{ pluginTitle }}</text>
+      <text font-size="11" :color="theme.textMuted">Esc 返回</text>
+    </row>
+
+    <!-- 子输入框 -->
+    <row padding="12 16" height="52" gap="12" align="center">
+      <icon :name="subIcon" size="20" :color="theme.textMuted" />
+      <text-input v-model="subQuery" bind="input" bare grow="1" font-size="16"
+                  :placeholder="subPlaceholder" label="子搜索"
+                  @change="onSubQueryChange" @submit="onSubSubmit" />
+    </row>
+
+    <divider />
+
+    <!-- 结果列表 -->
+    <list state="list" :count="resultCount" @submit="onResultSubmit">
+      <item>
+        <row padding="8 12" gap="12" align="center" radius="8"
+             :background="isSelected(i) ? theme.accentAlpha : 'transparent'">
+          <icon :name="resultIcon(i)" size="22" :color="resultColor(i)" />
+          <column grow="1" gap="2">
+            <text font-size="14" :color="isSelected(i) ? theme.accentText : theme.text">
+              {{ resultTitle(i) }}
+            </text>
+            <text font-size="12" :color="isSelected(i) ? theme.accentTextMuted : theme.textMuted">
+              {{ resultSubtitle(i) }}
+            </text>
+          </column>
+          <!-- 右侧操作提示 -->
+          <badge v-if="isSelected(i)" variant="accent">Enter 复制</badge>
+        </row>
+      </item>
+      <empty>
+        <column padding="24" align="center" gap="8">
+          <icon name="search-x" size="32" :color="theme.textMuted" />
+          <text :color="theme.textMuted">无结果</text>
+        </column>
+      </empty>
+    </list>
+  </column>
+</template>
+
+<shortcuts>
+  <shortcut key="Escape" @press="goBack" />
+  <shortcut key="Enter" @press="onResultSubmit" />
+  <shortcut key="Tab" @press="openMoreActions" />
+</shortcuts>

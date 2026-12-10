@@ -1,0 +1,186 @@
+<template name="marketplace" auto-height>
+  <!-- 插件市场 -->
+  <row fill="parent">
+    <!-- 左侧分类 -->
+    <column width="190" fill="parent" :background="theme.surface">
+      <scroll grow="1">
+        <column padding="12" gap="2">
+          <text font-size="12" font-weight="600" padding="0 0 8 0">插件市场</text>
+
+          <list :count="categoryCount">
+            <item>
+              <row gap="12" align="center" height="34" padding="0 12" radius="6"
+                   :background="isCategoryActive(i) ? theme.accentAlpha : 'transparent'"
+                   @click="selectCategory(i)">
+                <icon :name="categoryIcon(i)" size="16" 
+                      :color="isCategoryActive(i) ? theme.accent : theme.textMuted" />
+                <text font-size="13" grow="1"
+                      :color="isCategoryActive(i) ? theme.accent : theme.text">
+                  {{ categoryName(i) }}
+                </text>
+                <badge v-if="categoryBadge(i) > 0" variant="muted" :label="categoryBadge(i)" />
+              </row>
+            </item>
+          </list>
+        </column>
+      </scroll>
+    </column>
+
+    <divider vertical />
+
+    <!-- 右侧内容 -->
+    <column grow="1" fill="parent">
+      <!-- 搜索栏 -->
+      <row padding="12 22" height="66" gap="12" align="center">
+        <row v-if="!showDetail" padding="4 16" gap="12" align="center" radius="8"
+             :background="theme.surfaceHover" grow="1" height="42">
+          <icon name="search" size="17" :color="theme.textMuted" />
+          <text-input v-model="searchText" bind="input" bare grow="1" font-size="14"
+                      placeholder="搜索插件（支持拼音）" @change="onSearch" />
+        </row>
+        <!-- 详情页返回 -->
+        <row v-if="showDetail" gap="8" align="center" @click="goBack">
+          <icon name="chevron-left" size="18" :color="theme.textMuted" />
+          <text font-size="14" :color="theme.textMuted">插件市场</text>
+        </row>
+      </row>
+
+      <scroll grow="1">
+        <!-- 浏览模式 -->
+        <column v-if="!showDetail" padding="14 22" gap="24">
+          <!-- 官方推荐 -->
+          <column gap="12">
+            <text font-size="16" font-weight="600">官方推荐</text>
+            <row gap="12" wrap="wrap">
+              <list :count="recommendCount">
+                <item>
+                  <box width="232" height="100" radius="12" padding="16"
+                       :background="theme.surfaceHover" @click="openDetail(i)">
+                    <column gap="8" grow="1">
+                      <row gap="12" align="center">
+                        <box width="44" height="44" radius="10" :background="theme.surface">
+                          <icon :name="recommendIcon(i)" size="24" :color="recommendColor(i)" />
+                        </box>
+                        <column gap="2" grow="1">
+                          <text font-size="14" font-weight="600">{{ recommendTitle(i) }}</text>
+                          <text font-size="11" :color="theme.textMuted" single-line>
+                            {{ recommendDesc(i) }}
+                          </text>
+                        </column>
+                      </row>
+                    </column>
+                  </box>
+                </item>
+              </list>
+            </row>
+          </column>
+
+          <!-- 最近更新 -->
+          <column gap="12">
+            <text font-size="16" font-weight="600">最近更新</text>
+            <list :count="updateCount">
+              <item>
+                <row padding="8 0" gap="16" align="center" @click="openUpdateDetail(i)">
+                  <box width="36" height="36" radius="8" :background="theme.surfaceHover">
+                    <icon :name="updateIcon(i)" size="20" :color="updateColor(i)" />
+                  </box>
+                  <column gap="2" grow="1">
+                    <text font-size="13" font-weight="500">{{ updateTitle(i) }}</text>
+                    <text font-size="11" :color="theme.textMuted">{{ updateDesc(i) }}</text>
+                  </column>
+                  <text font-size="11" :color="theme.textMuted">{{ updateVersion(i) }}</text>
+                  <button variant="outline" @click="installUpdate(i)">
+                    {{ updateAction(i) }}
+                  </button>
+                </row>
+                <divider v-if="i < updateCount - 1" />
+              </item>
+            </list>
+          </column>
+        </column>
+
+        <!-- 详情模式 -->
+        <column v-if="showDetail" padding="0 22 22 22" gap="16">
+          <!-- 插件头部 -->
+          <row gap="16" align="center" padding="8 0">
+            <box width="72" height="72" radius="16" :background="theme.surfaceHover">
+              <icon :name="detailIcon" size="40" :color="detailColor" />
+            </box>
+            <column gap="4" grow="1">
+              <text font-size="24" font-weight="700">{{ detailTitle }}</text>
+              <text font-size="12" :color="theme.textMuted">{{ detailMeta }}</text>
+            </column>
+            <button variant="primary" @click="installPlugin">获取</button>
+          </row>
+
+          <!-- 标签页 -->
+          <row gap="0" height="36">
+            <button variant="tab" :active="detailTab === 'overview'" @click="detailTab = 'overview'">
+              概述
+            </button>
+            <button variant="tab" :active="detailTab === 'permissions'" @click="detailTab = 'permissions'">
+              权限
+            </button>
+            <button variant="tab" :active="detailTab === 'history'" @click="detailTab = 'history'">
+              版本历史
+            </button>
+          </row>
+
+          <divider />
+
+          <!-- 概述 -->
+          <column v-if="detailTab === 'overview'" gap="16">
+            <text font-size="14" font-weight="600">简介</text>
+            <text font-size="13">{{ detailDescription }}</text>
+
+            <!-- 截图预览 -->
+            <box height="180" radius="8" :background="theme.surfaceHover" align="center">
+              <text font-size="12" :color="theme.textMuted">截图预览</text>
+            </box>
+
+            <text font-size="14" font-weight="600">关键字</text>
+            <row gap="8" wrap="wrap">
+              <badge v-for="kw in detailKeywords" variant="muted" :label="kw" />
+            </row>
+          </column>
+
+          <!-- 权限 -->
+          <column v-if="detailTab === 'permissions'" gap="12">
+            <text font-size="14" font-weight="600">需要的权限</text>
+            <list :count="detailPermCount">
+              <item>
+                <row gap="12" align="center" padding="8 0">
+                  <icon :name="detailPermIcon(i)" size="16" :color="theme.textMuted" />
+                  <column gap="2" grow="1">
+                    <text font-size="12">{{ detailPermTitle(i) }}</text>
+                    <text font-size="11" :color="theme.textMuted">{{ detailPermDesc(i) }}</text>
+                  </column>
+                  <badge :variant="detailPermRisk(i)" :label="detailPermRiskLabel(i)" />
+                </row>
+              </item>
+            </list>
+            <text font-size="11" :color="theme.textMuted">
+              需要宿主 ≥ {{ detailMinHostVersion }}
+            </text>
+          </column>
+
+          <!-- 版本历史 -->
+          <column v-if="detailTab === 'history'" gap="8">
+            <list :count="versionCount">
+              <item>
+                <column gap="4" padding="8 0">
+                  <row gap="8" align="center">
+                    <text font-size="13" font-weight="500">v{{ versionNumber(i) }}</text>
+                    <text font-size="11" :color="theme.textMuted">{{ versionDate(i) }}</text>
+                  </row>
+                  <text font-size="12" :color="theme.textMuted">{{ versionChangelog(i) }}</text>
+                </column>
+                <divider v-if="i < versionCount - 1" />
+              </item>
+            </list>
+          </column>
+        </column>
+      </scroll>
+    </column>
+  </row>
+</template>

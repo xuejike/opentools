@@ -37,6 +37,75 @@
   - 变量追踪
   - 自动保存
 
+### 4. 插件界面 UI ✅
+- [x] 创建列表模式模板: `internal/pluginui/ui/plugin-list.mgv`
+  - 子输入框 + 结果列表
+  - 选中高亮 + 操作提示
+- [x] 创建 DSL 模式模板: `internal/pluginui/ui/plugin-dsl.mgv`
+  - 插件自定义 UI 渲染
+  - 列表项管理（添加/完成/删除）
+  - 页脚统计
+- [x] 创建 ViewModel: `internal/pluginui/viewmodel.go`
+  - ListViewModel（列表模式）
+  - DSLViewModel（DSL 模式）
+
+### 5. 安装确认 UI ✅
+- [x] 创建模板: `internal/installer/ui/install-confirm.mgv`
+  - 警告条（未验证插件）
+  - 插件信息展示
+  - 权限列表（带风险等级）
+  - 确认勾选 + 操作按钮
+- [x] 创建 ViewModel: `internal/installer/viewmodel.go`
+  - 权限项管理
+  - 安装条件检查
+
+### 6. 开发者控制台 UI ✅
+- [x] 创建模板: `internal/devconsole/ui/console.mgv`
+  - 顶栏（插件选择、连接状态、内存、录制）
+  - 标签页（时间线/状态树/权限/资源/数据库/日志）
+  - 时间线（过滤 + 列表 + 详情）
+  - 状态树（可编辑 + 高亮补丁）
+  - 模拟器（触发/故障注入）
+- [x] 创建 ViewModel: `internal/devconsole/viewmodel.go`
+  - 事件管理与过滤
+  - 状态树节点
+  - 故障注入定义
+  - 内存/重载时间更新
+
+### 7. 插件市场 UI ✅
+- [x] 创建模板: `internal/marketplace/ui/marketplace.mgv`
+  - 左侧分类导航
+  - 搜索栏
+  - 官方推荐 + 最近更新
+  - 插件详情（概述/权限/版本历史）
+- [x] 创建 ViewModel: `internal/marketplace/viewmodel.go`
+  - 分类管理
+  - 搜索过滤
+  - 详情展示
+
+### 8. 同步设置 UI ✅
+- [x] 创建模板: `internal/syncwebdav/ui/sync-settings.mgv`
+  - 左侧设置导航
+  - 同步向导（选择后端 → 配置 → 测试 → 口令）
+  - WebDAV/S3/Git 后端选择
+  - 连接测试 + 结果展示
+  - 通用/快捷键/插件/权限/开发者/关于占位
+- [x] 创建 ViewModel: `internal/syncwebdav/viewmodel.go`
+  - 设置项管理
+  - 同步向导步骤
+  - 连接测试模拟
+
+### 9. 快速处理面板 UI ✅
+- [x] 创建模板: `internal/shell/ui/quick-process.mgv`
+  - 搜索框 + 引擎切换
+  - 结果列表（选中高亮 + 操作提示）
+  - 空态引擎列表
+  - 底部快捷键提示
+- [x] 创建 ViewModel: `internal/vm/quickprocess.go`
+  - 引擎信息
+  - 结果查询
+  - 行样式
+
 ## 待完成
 
 ### 高优先级
@@ -49,31 +118,16 @@
 - [ ] `menu` / `menu-item` - 菜单
 - [ ] `tooltip` - 工具提示
 
-#### 2. 主面板 UI 对照
-- [ ] 对照 `UI.fig` Page 1 完善主面板
-- [ ] 亮暗主题支持
+#### 2. 主面板 UI 完善
+- [ ] 对照 `UI.fig` Page 1 完善主面板亮暗主题
 
 ### 中优先级
 
-#### 3. 同步设置 UI
-- [ ] WebDAV 设置向导
-- [ ] S3/Git 设置向导
+#### 3. 同步设置完善
+- [ ] S3 配置表单
+- [ ] Git 配置表单
+- [ ] 同步口令设置页
 - [ ] 同步状态页
-
-#### 4. 安装与权限 UI
-- [ ] 安装确认对话框
-- [ ] 权限管理页
-
-### 低优先级
-
-#### 5. 开发者控制台 UI
-- [ ] 时间线面板
-- [ ] 状态树面板
-- [ ] 模拟器表单
-
-#### 6. 插件市场 UI
-- [ ] 市场浏览
-- [ ] 插件详情
 
 ## 文件清单
 
@@ -91,31 +145,39 @@ internal/jsontool/
 internal/calcpad/
 ├── ui/sheet.mgv             # 计算稿纸 UI 模板
 └── viewmodel.go             # 计算稿纸 ViewModel
+
+internal/pluginui/
+├── ui/plugin-list.mgv       # 插件列表模式模板
+├── ui/plugin-dsl.mgv        # 插件 DSL 模式模板
+└── viewmodel.go             # 插件界面 ViewModel
+
+internal/installer/
+├── ui/install-confirm.mgv   # 安装确认对话框模板
+└── viewmodel.go             # 安装确认 ViewModel
+
+internal/devconsole/
+├── ui/console.mgv           # 开发者控制台模板
+└── viewmodel.go             # 开发者控制台 ViewModel
+
+internal/marketplace/
+├── ui/marketplace.mgv       # 插件市场模板
+└── viewmodel.go             # 插件市场 ViewModel
+
+internal/syncwebdav/
+├── ui/sync-settings.mgv     # 同步设置模板
+└── viewmodel.go             # 同步设置 ViewModel
+
+internal/shell/
+└── ui/quick-process.mgv     # 快速处理面板模板
+
+internal/vm/
+└── quickprocess.go          # 快速处理 ViewModel
 ```
 
 ### 修改文件
 ```
 openspec/changes/ot-official-plugins-dsl/tasks.md  # 更新任务状态
 ```
-
-## 下一步
-
-1. **实现缺失的 DSL 组件**
-   - 优先实现 `text-area`（JSON 工具和稿纸都需要）
-   - 然后实现 `tree`（JSON 工具树视图）
-
-2. **验证 UI 模板**
-   - 使用 `mygo-dsl preview` 预览模板
-   - 对照设计稿调整样式
-
-3. **实现 ViewModel 绑定**
-   - 将 ViewModel 与 UI 模板连接
-   - 测试数据流
-
-4. **继续其他界面**
-   - 同步设置
-   - 安装与权限
-   - 开发者控制台
 
 ## 技术说明
 
@@ -127,8 +189,8 @@ op import:figma docs/UI.fig
 # 查看页面列表
 op page list --file docs/UI.op
 
-# 导出布局
-op layout --file docs/UI.op --depth 3 --pretty > docs/ui-layout.json
+# 导出指定页面布局
+op layout --file docs/UI.op --page figma-page-0 --depth 4 --pretty
 ```
 
 ### DSL 模板语法
@@ -144,3 +206,4 @@ op layout --file docs/UI.op --depth 3 --pretty > docs/ui-layout.json
 - 导出字段自动绑定到模板
 - `On<Field>Changed()` 方法在字段变化时调用
 - 方法可直接在模板中调用
+- 指针直连宿主状态，避免每帧同步

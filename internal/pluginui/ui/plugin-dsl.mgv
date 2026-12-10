@@ -1,0 +1,59 @@
+<template name="plugin-dsl" auto-height>
+  <!-- DSL 模式：插件自定义 UI -->
+  <column fill="parent">
+    <!-- 标题栏（宿主绘制，插件不可改） -->
+    <row padding="12 16" height="38" gap="12" align="center" :background="theme.surface">
+      <icon :name="pluginIcon" size="20" :color="theme.accent" />
+      <text font-size="14" font-weight="600">{{ pluginTitle }}</text>
+      <badge v-if="isDev" variant="warning">DEV</badge>
+      <text font-size="11" :color="theme.textMuted" grow="1">
+        {{ pluginId }} · {{ pluginVersion }}
+      </text>
+      <icon name="bug" size="15" :color="theme.textMuted" />
+    </row>
+
+    <!-- 插件内容区域（由 DSL 渲染） -->
+    <scroll grow="1">
+      <column padding="16" gap="8">
+        <!-- 输入行 -->
+        <row gap="8" align="center" height="38">
+          <text-input v-model="newItemText" bind="input" bare grow="1"
+                      :placeholder="inputPlaceholder" @submit="addItem" />
+          <button variant="ghost" @click="addItem">添加</button>
+        </row>
+
+        <divider />
+
+        <!-- 列表项 -->
+        <list :count="itemCount" state="list">
+          <item>
+            <row padding="4 0" gap="12" align="center" height="38">
+              <checkbox :checked="itemDone(i)" @change="toggleItem(i)" />
+              <text grow="1" 
+                    :color="itemDone(i) ? theme.textMuted : theme.text"
+                    :style="itemDone(i) ? 'line-through' : ''">
+                {{ itemText(i) }}
+              </text>
+              <button variant="ghost" @click="removeItem(i)">
+                <icon name="trash-2" size="16" :color="theme.textMuted" />
+              </button>
+            </row>
+          </item>
+        </list>
+      </column>
+    </scroll>
+
+    <divider />
+
+    <!-- 页脚 -->
+    <row padding="8 16" gap="16">
+      <text font-size="11" :color="theme.textMuted">
+        {{ itemCount }} 项 · {{ doneCount }} 项已完成
+      </text>
+      <spacer />
+      <button variant="ghost" @click="clearDone">
+        <text font-size="11" :color="theme.textMuted">清除已完成</text>
+      </button>
+    </row>
+  </column>
+</template>

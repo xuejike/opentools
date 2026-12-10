@@ -180,9 +180,8 @@ func (vm *ViewModel) OnLineChange(i int, value string) {
 		// 新增行
 		sheet.AddLine(value)
 	} else {
-		// 更新行
-		sheet.Lines[i].Expression = value
-		sheet.RecalcLine(i)
+		// 更新行（UpdateLine 使用 1-based 行号）
+		_ = sheet.UpdateLine(i+1, value)
 	}
 }
 
@@ -222,8 +221,7 @@ func (vm *ViewModel) ClearAll() {
 	if sheet == nil {
 		return
 	}
-	sheet.Lines = sheet.Lines[:0]
-	sheet.Variables = make(map[string]*big.Rat)
+	sheet.Clear()
 }
 
 // CalcAll 计算全部。
@@ -232,7 +230,10 @@ func (vm *ViewModel) CalcAll() {
 	if sheet == nil {
 		return
 	}
-	sheet.RecalcAll()
+	// 逐行重新计算
+	for i, line := range sheet.Lines {
+		_ = sheet.UpdateLine(i+1, line.Expression)
+	}
 }
 
 // Close 关闭。

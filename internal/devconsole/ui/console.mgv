@@ -1,0 +1,243 @@
+<template name="dev-console" auto-height>
+  <!-- 开发者控制台 -->
+  <column fill="parent">
+    <!-- 顶栏 -->
+    <row padding="12 16" height="44" gap="16" align="center" :background="theme.surface">
+      <icon name="terminal" size="16" :color="theme.accent" />
+      <text font-size="14" font-weight="600">开发者控制台</text>
+      <divider vertical />
+      <!-- 插件选择 -->
+      <row gap="8" align="center" padding="4 12" radius="6" :background="theme.surfaceHover">
+        <icon :name="selectedPluginIcon" size="13" :color="theme.textMuted" />
+        <text font-size="12">{{ selectedPluginId }}</text>
+        <icon name="chevron-down" size="12" :color="theme.textMuted" />
+      </row>
+      <!-- 连接状态 -->
+      <row gap="6" align="center">
+        <box width="7" height="7" radius="4" :background="isConnected ? '#22c55e' : '#ef4444'" />
+        <text font-size="12" :color="theme.textMuted">
+          {{ connectionType }} · {{ isConnected ? '已连接' : '断开' }}
+        </text>
+      </row>
+      <spacer />
+      <text font-size="11" :color="theme.textMuted">
+        热重载 {{ lastReloadTime }} · 内存 {{ memUsed }} / {{ memTotal }} MB
+      </text>
+      <button variant="ghost" @click="startRecording">
+        <icon name="circle-dot" size="12" color="#ef4444" />
+        <text font-size="12">录制</text>
+      </button>
+    </row>
+
+    <!-- 标签页 -->
+    <row padding="0 12" height="35" gap="0" :background="theme.surface">
+      <button v-for="tab in tabs" variant="tab" :active="activeTab === tab.id"
+              @click="switchTab(tab.id)">
+        {{ tab.label }}
+      </button>
+    </row>
+
+    <divider />
+
+    <!-- 时间线标签页 -->
+    <column v-if="activeTab === 'timeline'" grow="1">
+      <!-- 过滤栏 -->
+      <row padding="8 16" height="44" gap="8" align="center">
+        <row padding="4 12" gap="8" align="center" radius="6" 
+             :background="theme.surfaceHover" grow="1">
+          <icon name="search" size="13" :color="theme.textMuted" />
+          <text-input v-model="filterText" bind="input" bare grow="1" font-size="12"
+                      placeholder="过滤：方法、事件、耗时 > 10ms" />
+        </row>
+        <button v-for="f in filters" variant="segmented" :active="activeFilter === f.id"
+                @click="setFilter(f.id)">
+          {{ f.label }}
+        </button>
+      </row>
+      <divider />
+
+      <!-- 时间线列表 + 详情 -->
+      <row grow="1">
+        <!-- 左侧列表 -->
+        <column width="65%" fill="parent">
+          <!-- 表头 -->
+          <row padding="8 16" height="27" gap="16" :background="theme.surfaceHover">
+            <text width="90" font-size="11" :color="theme.textMuted">时间</text>
+            <text width="70" font-size="11" :color="theme.textMuted">类型</text>
+            <text grow="1" font-size="11" :color="theme.textMuted">方法 / 事件</text>
+            <text width="60" font-size="11" :color="theme.textMuted">耗时</text>
+          </row>
+          <divider />
+          <scroll grow="1">
+            <list :count="timelineCount" state="list" @submit="selectTimeline">
+              <item>
+                <row padding="6 16" gap="16" align="center" height="31"
+                     :background="isTimelineSelected(i) ? theme.accentAlpha : 'transparent'">
+                  <text width="90" font-size="11" font-family="monospace"
+                        :color="theme.textMuted">{{ timelineTime(i) }}</text>
+                  <badge :variant="timelineTypeVariant(i)" :label="timelineType(i)" />
+                  <text grow="1" font-size="12" single-line
+                        :color="timelineColor(i)">{{ timelineMethod(i) }}</text>
+                  <text width="60" font-size="11" font-family="monospace"
+                        :color="timelineDurationColor(i)">{{ timelineDuration(i) }}</text>
+                </row>
+              </item>
+            </list>
+          </scroll>
+        </column>
+
+        <divider vertical />
+
+        <!-- 右侧详情 -->
+        <column width="35%" fill="parent">
+          <scroll grow="1" padding="16">
+            <column gap="12">
+              <text font-size="14" font-weight="600">{{ detailTitle }}</text>
+              <text font-size="11" :color="theme.textMuted">{{ detailMeta }}</text>
+              <!-- 参数 -->
+              <box padding="12" radius="8" :background="theme.surfaceHover">
+                <text font-size="11" font-family="monospace" :color="theme.textMuted">
+                  {{ detailParams }}
+                </text>
+              </box>
+              <!-- 关联调用 -->
+              <text font-size="12" font-weight="600">关联调用</text>
+              <list :count="detailCallCount">
+                <item>
+                  <row gap="8" align="center" padding="4 0">
+                    <icon :name="callIcon(i)" size="14" :color="callColor(i)" />
+                    <text font-size="11" grow="1">{{ callText(i) }}</text>
+                    <text font-size="10" :color="theme.textMuted">{{ callDuration(i) }}</text>
+                  </row>
+                </item>
+              </list>
+            </column>
+          </scroll>
+        </column>
+      </row>
+    </column>
+
+    <!-- 状态树/模拟器标签页 -->
+    <row v-if="activeTab === 'state'" grow="1">
+      <!-- 左侧状态树 -->
+      <column width="400" fill="parent">
+        <row padding="12 16" height="32" gap="8" align="center">
+          <text font-size="12" font-weight="600" grow="1">状态树（可直接编辑）</text>
+          <text font-size="10" :color="theme.textMuted">高亮 = 最近一次补丁</text>
+        </row>
+        <scroll grow="1">
+          <column padding="12 16" gap="4">
+            <list :count="stateNodeCount">
+              <item>
+                <row gap="8" align="center" height="22"
+                     :background="stateHighlighted(i) ? theme.accentAlpha : 'transparent'"
+                     radius="4" padding="4 8">
+                  <text font-size="11" font-family="monospace" :color="theme.textMuted"
+                        width="{{ stateIndent(i) }}">
+                  </text>
+                  <text font-size="11" font-family="monospace" :color="stateKeyColor(i)">
+                    {{ stateKey(i) }}
+                  </text>
+                  <text font-size="11" font-family="monospace" :color="stateValueColor(i)">
+                    {{ stateValue(i) }}
+                  </text>
+                </row>
+              </item>
+            </list>
+          </column>
+        </scroll>
+        <text font-size="10" padding="8 16" :color="theme.textMuted">
+          修改后等价于用户操作的 v-model，会投递 change 事件给插件。
+        </text>
+      </column>
+
+      <divider vertical />
+
+      <!-- 右侧模拟器 -->
+      <scroll grow="1" padding="16">
+        <column gap="16">
+          <!-- 模拟触发 -->
+          <text font-size="12" font-weight="600">模拟触发</text>
+          <row gap="8">
+            <text-input v-model="triggerCode" bind="input" bare grow="1" font-size="12"
+                        placeholder="enter code=todo" monospace />
+            <button variant="ghost" @click="sendTrigger">发送</button>
+          </row>
+
+          <!-- 快捷触发 -->
+          <text font-size="12" font-weight="600">快捷触发</text>
+          <list :count="quickTriggerCount">
+            <item>
+              <button variant="ghost" @click="fireQuickTrigger(i)" grow="1">
+                {{ quickTriggerLabel(i) }}
+              </button>
+            </item>
+          </list>
+
+          <!-- 故障注入 -->
+          <text font-size="12" font-weight="600">故障注入</text>
+          <row gap="8" wrap="wrap">
+            <button v-for="fault in faults" variant="outline" @click="injectFault(fault.id)">
+              {{ fault.label }}
+            </button>
+          </row>
+          <list :count="faultParamCount">
+            <item>
+              <row gap="8" align="center" height="22">
+                <text font-size="11" width="100">{{ faultParamName(i) }}</text>
+                <text-input v-model="faultParamValue(i)" bind="input" bare grow="1" 
+                            font-size="11" monospace />
+              </row>
+            </item>
+          </list>
+        </column>
+      </scroll>
+    </row>
+
+    <!-- 其他标签页占位 -->
+    <column v-if="activeTab === 'permissions'" grow="1" padding="16" gap="12">
+      <text font-size="14" font-weight="600">权限</text>
+      <list :count="pluginPermCount">
+        <item>
+          <row gap="12" align="center" padding="8 0">
+            <icon :name="pluginPermIcon(i)" size="16" />
+            <text grow="1" font-size="12">{{ pluginPermName(i) }}</text>
+            <badge :variant="pluginPermStatus(i) === 'granted' ? 'success' : 'danger'"
+                   :label="pluginPermStatus(i) === 'granted' ? '已授权' : '已拒绝'" />
+            <button v-if="pluginPermStatus(i) === 'granted'" variant="ghost" 
+                    @click="revokePermission(i)">
+              撤销
+            </button>
+          </row>
+        </item>
+      </list>
+    </column>
+
+    <column v-if="activeTab === 'resources'" grow="1" padding="16" gap="12">
+      <text font-size="14" font-weight="600">资源</text>
+      <text font-size="12" :color="theme.textMuted">插件使用的文件、网络等资源</text>
+    </column>
+
+    <column v-if="activeTab === 'database'" grow="1" padding="16" gap="12">
+      <text font-size="14" font-weight="600">数据库</text>
+      <text font-size="12" :color="theme.textMuted">插件的私有数据库</text>
+    </column>
+
+    <column v-if="activeTab === 'logs'" grow="1" padding="16" gap="12">
+      <text font-size="14" font-weight="600">日志</text>
+      <scroll grow="1">
+        <list :count="logCount">
+          <item>
+            <row gap="8" padding="2 0">
+              <text font-size="10" font-family="monospace" :color="theme.textMuted" width="80">
+                {{ logTime(i) }}
+              </text>
+              <badge :variant="logLevelVariant(i)" :label="logLevel(i)" />
+              <text font-size="11" font-family="monospace" grow="1">{{ logMessage(i) }}</text>
+            </row>
+          </item>
+        </list>
+      </scroll>
+    </column>
+  </column>
+</template>
