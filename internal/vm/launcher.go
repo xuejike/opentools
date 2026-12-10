@@ -14,22 +14,26 @@ type LauncherDeps struct {
 	// 双向绑定状态（指针直连宿主）
 	Query *string
 
+	// 句柄 / 列表状态（指针直连宿主）
+	Input *ui.Handle
+	List  *ui.ListState
+
 	// 只读状态指针
-	Results *[]index.SearchResult
-	Chosen  *int
-	Loading *bool
+	Results  *[]index.SearchResult
+	Chosen   *int
+	Loading  *bool
 	Shortcut *string
 
 	// 动态查询与动作委托
-	AppName      func(i int) string
-	AppPath      func(i int) string
-	IconHandle   func(i int) string
-	ResultCount  func() int
+	AppName       func(i int) string
+	AppPath       func(i int) string
+	IconHandle    func(i int) string
+	ResultCount   func() int
 	RequestSearch func(q string)
-	Choose       func(i int)
-	Open         func()
-	Hide         func()
-	ClearQuery   func()
+	Choose        func(i int)
+	Open          func()
+	Hide          func()
+	ClearQuery    func()
 }
 
 // LauncherVM 是启动器面板的 ViewModel。
@@ -39,6 +43,10 @@ type LauncherVM struct {
 	// 双向绑定状态（指针直连宿主）
 	Query *string
 
+	// 句柄 / 列表状态（指针直连宿主）
+	Input *ui.Handle
+	List  *ui.ListState
+
 	// 宿主依赖（不导出，不暴露给模板）
 	d LauncherDeps
 	t *ui.Theme // 当前主题（每帧渲染前由宿主调用 ApplyTheme 设置）
@@ -46,10 +54,26 @@ type LauncherVM struct {
 
 // NewLauncherVM 创建启动器 ViewModel。
 func NewLauncherVM(d LauncherDeps) *LauncherVM {
-	return &LauncherVM{
+	vm := &LauncherVM{
 		Query: d.Query,
+		Input: d.Input,
+		List:  d.List,
 		d:     d,
 	}
+	// 列表状态一次性配置
+	if d.List != nil {
+		d.List.Selected = d.Chosen
+		d.List.KeepAccent = true
+		d.List.Key = func(i int) any {
+			results := *d.Results
+			if i < len(results) {
+				return results[i].App.Path
+			}
+			return i
+		}
+		d.List.Label = func(i int) string { return d.AppName(i) }
+	}
+	return vm
 }
 
 // ApplyTheme 应用主题并缓存供行色函数使用（每帧渲染前由宿主调用）。
@@ -87,6 +111,30 @@ func (vm *LauncherVM) IconHandle(i int) string { return vm.d.IconHandle(i) }
 
 // HasIcon 第 i 条是否有图标。
 func (vm *LauncherVM) HasIcon(i int) bool { return vm.d.IconHandle(i) != "" }
+
+// RowBackground 第 i 行的背景色（选中行用强调色，其他透明）。
+func (vm *LauncherVM) RowBackground(i int) ui.Color {
+	if i == *vm.d.Chosen {
+		return vm.t.Accent
+	}
+	return ui.Transparent
+}
+
+// RowText 第 i 行的文本颜色。
+func (vm *LauncherVM) RowText(i int) ui.Color {
+	if i == *vm.d.Chosen {
+		return vm.t.AccentText
+	}
+	return vm.t.Text
+}
+
+// RowMuted 第 i 行的次要文本颜色。
+func (vm *LauncherVM) RowMuted(i int) ui.Color {
+	if i == *vm.d.Chosen {
+		return vm.t.AccentText.Alpha(0.7)
+	}
+	return vm.t.TextMuted
+}
 
 // EmptyMessage 空态文案。
 func (vm *LauncherVM) EmptyMessage() string {

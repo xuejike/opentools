@@ -8,10 +8,10 @@
                   @change="requestSearch" @submit="openSelected" />
     </row>
 
-    <!-- 结果列表（有数据时显示） -->
-    <box v-if="hasResults()">
+    <!-- 结果列表（有数据时显示，限制高度避免无限长） -->
+    <box v-if="hasResults()" height="300">
       <divider />
-      <list state="list" :count="resultCount()" grow="1" padding="6" @submit="openSelected">
+      <list state="list" :count="resultCount()" padding="6" @submit="openSelected">
         <item>
           <row padding="6 10" gap="12" align="center" radius="8" :background="rowBackground(i)">
             <!-- 应用图标 -->
@@ -25,12 +25,13 @@
         </item>
       </list>
       <divider />
-      <!-- 底部提示 -->
-      <row padding="8 16" gap="16">
-        <text font-size="11" :color="theme.textMuted" grow="1">{{ shortcutText() }} 呼出/隐藏</text>
-        <text font-size="11" :color="theme.textMuted">↑↓ 选择   ↵ 打开   Esc 关闭</text>
-      </row>
     </box>
+
+    <!-- 底部提示 -->
+    <row v-if="hasResults()" padding="8 16" gap="16">
+      <text font-size="11" :color="theme.textMuted" grow="1">{{ shortcutText() }} 呼出/隐藏</text>
+      <text font-size="11" :color="theme.textMuted">↑↓ 选择   ↵ 打开   Esc 关闭</text>
+    </row>
   </column>
 </template>
 
