@@ -1,6 +1,6 @@
 # 14 插件 SDK（Go / TypeScript）与 MVVM 编程模型
 
-SDK 把 [04](04-wasm-abi.md) 的 wasm 接口整个封装起来：作者**不接触** `ot_alloc`、JSON 编解码、`call/result`、`state_set`，只写一个 ViewModel：**导出字段是状态，方法是动作，改字段界面自动更新**。体验对齐 [mygo-dsl 的 ViewModel 约定](../../openspec/changes/extract-gui-dsl/design.md)（约定优于配置），所以写宿主界面和写插件界面是同一套心智。
+SDK 把 [04](04-wasm-abi.md) 的 wasm 接口整个封装起来：作者**不接触** `ot_alloc`、JSON 编解码、`call/result`、`state_set`，只写一个 ViewModel：**导出字段是状态，方法是动作，改字段界面自动更新**。体验对齐 [mygo-dsl 的 ViewModel 约定](../../opentools/openspec/changes/extract-gui-dsl/design.md)（约定优于配置），所以写宿主界面和写插件界面是同一套心智。
 
 - Go SDK：`github.com/xuejike/opentools/sdk/go`（标准 Go 与 TinyGo 都能构建，dev 时可 native 断点调试，见 [12](12-local-dev-workflow.md)）。
 - Rust SDK：`opentools` crate（过程宏，无需代码生成）。

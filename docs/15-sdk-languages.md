@@ -16,7 +16,7 @@
 
 ## 2. 与 mygo-dsl 的对应关系
 
-mygo-dsl 的约定来自其设计文档（`openspec/changes/extract-gui-dsl/design.md`）。下表是逐项对照；“不同”的几项是 wasm 沙箱带来的必要差异，原因写在备注里。
+mygo-dsl 的约定来自其设计文档（`opentools/openspec/changes/extract-gui-dsl/design.md`）。下表是逐项对照；“不同”的几项是 wasm 沙箱带来的必要差异，原因写在备注里。
 
 | mygo-dsl（宿主应用，Go） | 插件 SDK | 备注 |
 |---|---|---|

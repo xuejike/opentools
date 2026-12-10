@@ -1,6 +1,6 @@
 # 05 插件界面
 
-界面描述统一使用 mygo-dsl 的 `.mgv` 模板（Vue 风格，设计见仓库外的 `openspec/changes/extract-gui-dsl/design.md`）。插件只提供逻辑与状态，**不绘制任何像素**，渲染由宿主完成。宿主自身的界面（面板、设置页）也用 `.mgv` 编写，与 openDitto 的迁移方式一致。
+界面描述统一使用 mygo-dsl 的 `.mgv` 模板（Vue 风格，设计见仓库外的 `opentools/openspec/changes/extract-gui-dsl/design.md`）。插件只提供逻辑与状态，**不绘制任何像素**，渲染由宿主完成。宿主自身的界面（面板、设置页）也用 `.mgv` 编写，与 openDitto 的迁移方式一致。
 
 ## 三种模式
 

@@ -37,7 +37,7 @@
 | 项 | 选择 | 理由 / 备选 |
 |---|---|---|
 | GUI | MyGo 原生 UI（`ui` 包）+ `Panel` 窗口 | 官方 `docs/launchers.md` 已有启动器范式；零 cgo，内存低 |
-| 界面描述 | mygo-dsl：Vue 风格 `.mgv` 模板（开发中，设计见 `openspec/changes/extract-gui-dsl`） | 宿主与插件共用同一套声明式界面；模板无函数能力，天然适合沙箱；见 [05](05-plugin-ui.md) |
+| 界面描述 | mygo-dsl：Vue 风格 `.mgv` 模板（开发中，设计见 `opentools/openspec/changes/extract-gui-dsl`） | 宿主与插件共用同一套声明式界面；模板无函数能力，天然适合沙箱；见 [05](05-plugin-ui.md) |
 | WASM 运行时 | wazero（编译器模式） | 纯 Go、零依赖、可限内存、可按 context 终止；备选 wasmtime-go 需 cgo，否决 |
 | 宿主/插件接口 | 核心 WASM + WASI preview1 + 自定义导入模块 `opentools` | wazero 暂不支持 Component Model，先用稳定的核心规范（[04](04-wasm-abi.md)） |
 | 数据存储 | SQLite（纯 Go 驱动 `modernc.org/sqlite`，零 cgo） | 已决策。宿主配置、应用索引、使用频次、每插件私有库；M1 基准测内存，超预算则评估 MyGo 官方 SQLite 插件 |
