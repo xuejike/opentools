@@ -1,7 +1,7 @@
 ## 1. 存储预留落地
 
 - [x] 1.1 `store`：HLC、设备 ID、`_ot_outbox`、`_ot_conflicts`、已应用 `(device,seq)` 表
-- [ ] 1.2 宿主设置表接入 outbox
+- [x] 1.2 宿主设置表接入 outbox
 
 ## 2. 引擎
 
