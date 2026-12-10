@@ -32,9 +32,10 @@ var uiFS embed.FS
 var defaultShortcuts = []string{"Alt+Space", "Alt+Shift+Space", "Ctrl+Space"}
 
 const (
-	panelWidth  = 680
-	panelHeight = 420
-	iconSize    = 28 // DIPs
+	panelWidth     = 680
+	panelHeight    = 420
+	compactHeight  = 64 // 仅搜索框时的紧凑高度
+	iconSize       = 28 // DIPs
 )
 
 // Launcher 是启动器的主控制器。
@@ -66,6 +67,10 @@ type Launcher struct {
 	searchMu    sync.Mutex
 	searchTimer *time.Timer
 	searchGen   uint64
+
+	// 动态窗口高度状态
+	prevHasResults bool // 上一次渲染时是否有结果
+	prevHeight     int  // 上一次窗口高度
 
 	quitting bool
 }
@@ -129,12 +134,16 @@ func (l *Launcher) createPanel(d mygo.Display) *mygo.Window {
 		Vibrancy:      mygo.VibrancyGlass,
 		CornerRadius:  16,
 		X:             d.WorkArea.X + (d.WorkArea.Width-panelWidth)/2,
-		Y:             d.WorkArea.Y + (d.WorkArea.Height-panelHeight)/3,
+		Y:             d.WorkArea.Y + (d.WorkArea.Height-compactHeight)/3,
 		Width:         panelWidth,
-		Height:        panelHeight,
+		Height:        compactHeight,
 		DisableResize: true,
 		Content:       ui.View(l.view),
 	})
+
+	// 锁定窗口尺寸范围（允许程序化 SetSize，但禁止用户拖拽）
+	w.SetMinimumSize(panelWidth, compactHeight)
+	w.SetMaximumSize(panelWidth, panelHeight+40)
 
 	// 面板关闭时隐藏而非销毁
 	w.OnClose(func(e *mygo.CloseEvent) {
@@ -191,6 +200,10 @@ func (l *Launcher) Show() {
 	l.chosen = 0
 	l.loading = false
 
+	// 重置动态高度状态
+	l.prevHasResults = false
+	l.prevHeight = compactHeight
+
 	// 取消待执行的搜索
 	l.searchMu.Lock()
 	if l.searchTimer != nil {
@@ -201,6 +214,11 @@ func (l *Launcher) Show() {
 
 	// 使用 DisplayManager 显示（自动处理跨 DPI 屏幕）
 	l.dm.Show()
+
+	// 显示后设置为紧凑高度（无结果状态）
+	if w := l.dm.CurrentWindow(); w != nil {
+		w.SetSize(panelWidth, compactHeight)
+	}
 }
 
 // toggle 切换面板显示/隐藏。
@@ -233,13 +251,37 @@ func (l *Launcher) view(c *ui.Context) {
 
 	// 渲染 DSL 文档
 	l.panelDoc.Render(c, "panel")
+
+	// 动态调整窗口高度：有结果时完整高度，无结果时仅搜索框
+	// loading 时不改变高度，避免输入过程中反复闪烁
+	hasResults := len(l.results) > 0
+	targetHeight := panelHeight + 40 // 额外空间容纳 footer
+	if !hasResults {
+		targetHeight = compactHeight
+	}
+
+	// 仅在高度确实需要变化时才调整（loading 时不收缩）
+	if targetHeight != l.prevHeight {
+		l.prevHeight = targetHeight
+		l.prevHasResults = hasResults
+
+		if w := l.dm.CurrentWindow(); w != nil {
+			_, currentH := w.Size()
+			if currentH != targetHeight {
+				w.SetSize(panelWidth, targetHeight)
+			}
+		}
+	}
 }
 
 // initUI 初始化 DSL 文档和 ViewModel。
 func (l *Launcher) initUI() error {
 	// 创建 ViewModel
 	l.panelVM = vm.NewLauncherVM(vm.LauncherDeps{
-		Query:    &l.query,
+		Query: &l.query,
+		Input: &l.input,
+		List:  &l.list,
+
 		Results:  &l.results,
 		Chosen:   &l.chosen,
 		Loading:  &l.loading,
@@ -270,17 +312,6 @@ func (l *Launcher) initUI() error {
 		return err
 	}
 	l.panelDoc = doc
-
-	// 配置列表状态
-	l.list.Selected = &l.chosen
-	l.list.KeepAccent = true
-	l.list.Key = func(i int) any {
-		if i < len(l.results) {
-			return l.results[i].App.Path
-		}
-		return i
-	}
-	l.list.Label = func(i int) string { return l.appName(i) }
 
 	return nil
 }
@@ -389,6 +420,8 @@ func (l *Launcher) scheduleSearch(query string) {
 		return
 	}
 
+	// loading 时不清空 results，避免窗口反复伸缩闪烁
+	// 窗口高度只在结果真正变化时才调整
 	l.loading = true
 
 	// debounce 16ms
