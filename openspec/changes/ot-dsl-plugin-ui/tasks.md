@@ -15,7 +15,7 @@
 - [x] 3.1 从 `.otp` 的 `fs.FS` 加载，路径越界检查
 - [x] 3.2 `WithoutGlobals()` 与原语白名单
 - [x] 3.3 `image :handle` 与资源句柄
-- [ ] 3.4 `features[].ui` 覆盖与 `ui.state/actions` 校验
+- [x] 3.4 `features[].ui` 覆盖与 `ui.state/actions` 校验
 
 ## 4. 原语
 
