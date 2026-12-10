@@ -1,0 +1,561 @@
+// Package marketplace 提供插件市场功能。
+package marketplace
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// 错误定义
+var (
+	ErrPluginNotFound   = errors.New("plugin not found")
+	ErrVersionNotFound  = errors.New("version not found")
+	ErrPluginRevoked    = errors.New("plugin revoked")
+	ErrInvalidIndex     = errors.New("invalid index")
+)
+
+// Plugin 插件信息。
+type Plugin struct {
+	// 插件 ID
+	ID string `json:"id"`
+	
+	// 名称
+	Name string `json:"name"`
+	
+	// 描述
+	Description string `json:"description"`
+	
+	// 作者
+	Author string `json:"author"`
+	
+	// 主页
+	Homepage string `json:"homepage,omitempty"`
+	
+	// 仓库
+	Repository string `json:"repository,omitempty"`
+	
+	// 许可证
+	License string `json:"license,omitempty"`
+	
+	// 标签
+	Tags []string `json:"tags,omitempty"`
+	
+	// 版本列表
+	Versions []*Version `json:"versions"`
+	
+	// 最新版本
+	LatestVersion string `json:"latestVersion"`
+	
+	// 下载数
+	Downloads int `json:"downloads"`
+	
+	// 评分
+	Rating float64 `json:"rating"`
+	
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+	
+	// 更新时间
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// Version 版本信息。
+type Version struct {
+	// 版本号
+	Version string `json:"version"`
+	
+	// 发布时间
+	PublishedAt time.Time `json:"publishedAt"`
+	
+	// 下载 URL
+	URL string `json:"url"`
+	
+	// 文件大小
+	Size int64 `json:"size"`
+	
+	// 哈希
+	Hash string `json:"hash"`
+	
+	// 签名
+	Signature string `json:"signature,omitempty"`
+	
+	// 签名密钥 ID
+	KeyID string `json:"keyId,omitempty"`
+	
+	// 变更日志
+	Changelog string `json:"changelog,omitempty"`
+	
+	// 最低宿主版本
+	MinHostVersion string `json:"minHostVersion,omitempty"`
+	
+	// 权限
+	Permissions []string `json:"permissions,omitempty"`
+	
+	// 是否已撤销
+	Revoked bool `json:"revoked,omitempty"`
+	
+	// 撤销原因
+	RevokeReason string `json:"revokeReason,omitempty"`
+}
+
+// Index 市场索引。
+type Index struct {
+	mu sync.RWMutex `json:"-"`
+	
+	// 插件列表
+	plugins map[string]*Plugin `json:"-"`
+	
+	// 序列化用的插件列表
+	Plugins []*Plugin `json:"plugins"`
+	
+	// 索引版本
+	Version int `json:"version"`
+	
+	// 更新时间
+	UpdatedAt time.Time `json:"updatedAt"`
+	
+	// ETag（用于缓存）
+	ETag string `json:"etag,omitempty"`
+}
+
+// NewIndex 创建索引。
+func NewIndex() *Index {
+	return &Index{
+		plugins:   make(map[string]*Plugin),
+		Version:   1,
+		UpdatedAt: time.Now(),
+	}
+}
+
+// AddPlugin 添加插件。
+func (idx *Index) AddPlugin(plugin *Plugin) error {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	
+	if plugin.ID == "" {
+		return errors.New("plugin ID is required")
+	}
+	
+	idx.plugins[plugin.ID] = plugin
+	idx.UpdatedAt = time.Now()
+	idx.Version++
+	
+	return nil
+}
+
+// GetPlugin 获取插件。
+func (idx *Index) GetPlugin(id string) (*Plugin, error) {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	
+	plugin, ok := idx.plugins[id]
+	if !ok {
+		return nil, ErrPluginNotFound
+	}
+	
+	return plugin, nil
+}
+
+// RemovePlugin 移除插件。
+func (idx *Index) RemovePlugin(id string) error {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	
+	if _, ok := idx.plugins[id]; !ok {
+		return ErrPluginNotFound
+	}
+	
+	delete(idx.plugins, id)
+	idx.UpdatedAt = time.Now()
+	idx.Version++
+	
+	return nil
+}
+
+// ListPlugins 列出所有插件。
+func (idx *Index) ListPlugins() []*Plugin {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	
+	result := make([]*Plugin, 0, len(idx.plugins))
+	for _, p := range idx.plugins {
+		result = append(result, p)
+	}
+	
+	// 按名称排序
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].Name < result[j].Name
+	})
+	
+	return result
+}
+
+// Search 搜索插件。
+func (idx *Index) Search(query string, limit int) []*Plugin {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	
+	query = strings.ToLower(query)
+	var results []*Plugin
+	
+	for _, p := range idx.plugins {
+		// 搜索名称、描述、标签
+		if strings.Contains(strings.ToLower(p.Name), query) ||
+		   strings.Contains(strings.ToLower(p.Description), query) ||
+		   containsTag(p.Tags, query) {
+			results = append(results, p)
+		}
+	}
+	
+	// 按相关度排序（简单实现：按下载数）
+	sort.Slice(results, func(i, j int) bool {
+		return results[i].Downloads > results[j].Downloads
+	})
+	
+	if limit > 0 && len(results) > limit {
+		results = results[:limit]
+	}
+	
+	return results
+}
+
+// GetVersion 获取指定版本。
+func (idx *Index) GetVersion(pluginID, version string) (*Version, error) {
+	plugin, err := idx.GetPlugin(pluginID)
+	if err != nil {
+		return nil, err
+	}
+	
+	for _, v := range plugin.Versions {
+		if v.Version == version {
+			if v.Revoked {
+				return nil, ErrPluginRevoked
+			}
+			return v, nil
+		}
+	}
+	
+	return nil, ErrVersionNotFound
+}
+
+// GetLatestVersion 获取最新版本。
+func (idx *Index) GetLatestVersion(pluginID string) (*Version, error) {
+	plugin, err := idx.GetPlugin(pluginID)
+	if err != nil {
+		return nil, err
+	}
+	
+	if plugin.LatestVersion == "" {
+		return nil, ErrVersionNotFound
+	}
+	
+	return idx.GetVersion(pluginID, plugin.LatestVersion)
+}
+
+// RevokeVersion 撤销版本。
+func (idx *Index) RevokeVersion(pluginID, version, reason string) error {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	
+	plugin, ok := idx.plugins[pluginID]
+	if !ok {
+		return ErrPluginNotFound
+	}
+	
+	for _, v := range plugin.Versions {
+		if v.Version == version {
+			v.Revoked = true
+			v.RevokeReason = reason
+			idx.UpdatedAt = time.Now()
+			idx.Version++
+			return nil
+		}
+	}
+	
+	return ErrVersionNotFound
+}
+
+// Save 保存索引到文件。
+func (idx *Index) Save(path string) error {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	
+	// 确保目录存在
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return fmt.Errorf("create dir: %w", err)
+	}
+	
+	// 将 map 转换为 slice 用于序列化
+	idx.Plugins = make([]*Plugin, 0, len(idx.plugins))
+	for _, p := range idx.plugins {
+		idx.Plugins = append(idx.Plugins, p)
+	}
+	
+	data, err := json.MarshalIndent(idx, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal: %w", err)
+	}
+	
+	return os.WriteFile(path, data, 0644)
+}
+
+// Load 从文件加载索引。
+func Load(path string) (*Index, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read: %w", err)
+	}
+	
+	var idx Index
+	if err := json.Unmarshal(data, &idx); err != nil {
+		return nil, fmt.Errorf("unmarshal: %w", err)
+	}
+	
+	// 将 slice 转换回 map
+	idx.plugins = make(map[string]*Plugin)
+	for _, p := range idx.Plugins {
+		idx.plugins[p.ID] = p
+	}
+	
+	return &idx, nil
+}
+
+// containsTag 检查是否包含标签。
+func containsTag(tags []string, query string) bool {
+	for _, tag := range tags {
+		if strings.Contains(strings.ToLower(tag), query) {
+			return true
+		}
+	}
+	return false
+}
+
+// Client 市场客户端。
+type Client struct {
+	// 索引
+	index *Index
+	
+	// 索引 URL
+	indexURL string
+	
+	// 本地缓存路径
+	cachePath string
+	
+	// 最后更新时间
+	lastUpdate time.Time
+	
+	// 更新间隔
+	updateInterval time.Duration
+	
+	// ETag
+	etag string
+}
+
+// NewClient 创建客户端。
+func NewClient(indexURL, cachePath string) *Client {
+	return &Client{
+		indexURL:       indexURL,
+		cachePath:      cachePath,
+		updateInterval: time.Hour,
+	}
+}
+
+// LoadIndex 加载索引。
+func (c *Client) LoadIndex() error {
+	// 尝试从缓存加载
+	idx, err := Load(c.cachePath)
+	if err == nil {
+		c.index = idx
+		c.lastUpdate = idx.UpdatedAt
+		return nil
+	}
+	
+	// 创建空索引
+	c.index = NewIndex()
+	return nil
+}
+
+// RefreshIndex 刷新索引。
+func (c *Client) RefreshIndex() error {
+	// 检查是否需要更新
+	if time.Since(c.lastUpdate) < c.updateInterval {
+		return nil
+	}
+	
+	// TODO: 从远程拉取索引
+	// 这里只是更新本地时间戳
+	c.lastUpdate = time.Now()
+	
+	return nil
+}
+
+// Search 搜索插件。
+func (c *Client) Search(query string, limit int) []*Plugin {
+	if c.index == nil {
+		return nil
+	}
+	return c.index.Search(query, limit)
+}
+
+// GetPlugin 获取插件。
+func (c *Client) GetPlugin(id string) (*Plugin, error) {
+	if c.index == nil {
+		return nil, ErrPluginNotFound
+	}
+	return c.index.GetPlugin(id)
+}
+
+// Install 安装插件。
+func (c *Client) Install(pluginID, version, installDir string) error {
+	if c.index == nil {
+		return ErrPluginNotFound
+	}
+	
+	var v *Version
+	var err error
+	
+	if version == "" || version == "latest" {
+		v, err = c.index.GetLatestVersion(pluginID)
+	} else {
+		v, err = c.index.GetVersion(pluginID, version)
+	}
+	
+	if err != nil {
+		return err
+	}
+	
+	// TODO: 下载并安装插件
+	// 这里只是检查版本存在
+	_ = v
+	_ = installDir
+	
+	return nil
+}
+
+// SetUpdateInterval 设置更新间隔。
+func (c *Client) SetUpdateInterval(interval time.Duration) {
+	c.updateInterval = interval
+}
+
+// RevokedList 撤销列表。
+type RevokedList struct {
+	mu sync.RWMutex `json:"-"`
+	
+	// 撤销的插件 ID
+	plugins map[string]string `json:"-"` // pluginID -> reason
+	
+	// 序列化用
+	Plugins map[string]string `json:"plugins"`
+	
+	// 撤销的版本
+	versions map[string]map[string]string `json:"-"` // pluginID -> version -> reason
+	
+	// 序列化用
+	Versions map[string]map[string]string `json:"versions"`
+	
+	// 更新时间
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// NewRevokedList 创建撤销列表。
+func NewRevokedList() *RevokedList {
+	return &RevokedList{
+		plugins:   make(map[string]string),
+		versions:  make(map[string]map[string]string),
+		UpdatedAt: time.Now(),
+	}
+}
+
+// RevokePlugin 撤销整个插件。
+func (r *RevokedList) RevokePlugin(pluginID, reason string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	
+	r.plugins[pluginID] = reason
+	r.UpdatedAt = time.Now()
+}
+
+// RevokeVersion 撤销特定版本。
+func (r *RevokedList) RevokeVersion(pluginID, version, reason string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	
+	if r.versions[pluginID] == nil {
+		r.versions[pluginID] = make(map[string]string)
+	}
+	r.versions[pluginID][version] = reason
+	r.UpdatedAt = time.Now()
+}
+
+// IsPluginRevoked 检查插件是否被撤销。
+func (r *RevokedList) IsPluginRevoked(pluginID string) (bool, string) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	
+	reason, ok := r.plugins[pluginID]
+	return ok, reason
+}
+
+// IsVersionRevoked 检查版本是否被撤销。
+func (r *RevokedList) IsVersionRevoked(pluginID, version string) (bool, string) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	
+	if versions, ok := r.versions[pluginID]; ok {
+		if reason, ok := versions[version]; ok {
+			return true, reason
+		}
+	}
+	return false, ""
+}
+
+// Save 保存撤销列表。
+func (r *RevokedList) Save(path string) error {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	
+	// 将 map 转换为可序列化格式
+	r.Plugins = r.plugins
+	r.Versions = r.versions
+	
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err
+	}
+	
+	return os.WriteFile(path, data, 0644)
+}
+
+// LoadRevokedList 加载撤销列表。
+func LoadRevokedList(path string) (*RevokedList, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	
+	var r RevokedList
+	if err := json.Unmarshal(data, &r); err != nil {
+		return nil, err
+	}
+	
+	// 将序列化格式转换回 map
+	r.plugins = r.Plugins
+	r.versions = r.Versions
+	
+	if r.plugins == nil {
+		r.plugins = make(map[string]string)
+	}
+	if r.versions == nil {
+		r.versions = make(map[string]map[string]string)
+	}
+	
+	return &r, nil
+}

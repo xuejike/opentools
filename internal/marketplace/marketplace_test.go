@@ -1,0 +1,335 @@
+package marketplace
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestIndex(t *testing.T) {
+	idx := NewIndex()
+	
+	// 添加插件
+	plugin := &Plugin{
+		ID:          "test.plugin",
+		Name:        "Test Plugin",
+		Description: "A test plugin",
+		Author:      "Test Author",
+		Tags:        []string{"test", "demo"},
+		Versions: []*Version{
+			{
+				Version:     "1.0.0",
+				PublishedAt: time.Now(),
+				URL:         "https://example.com/plugin-1.0.0.otp",
+				Hash:        "abc123",
+			},
+		},
+		LatestVersion: "1.0.0",
+		Downloads:     100,
+		CreatedAt:     time.Now(),
+		UpdatedAt:     time.Now(),
+	}
+	
+	err := idx.AddPlugin(plugin)
+	if err != nil {
+		t.Fatalf("AddPlugin failed: %v", err)
+	}
+	
+	// 获取插件
+	got, err := idx.GetPlugin("test.plugin")
+	if err != nil {
+		t.Fatalf("GetPlugin failed: %v", err)
+	}
+	if got.Name != "Test Plugin" {
+		t.Errorf("expected name 'Test Plugin', got '%s'", got.Name)
+	}
+	
+	// 列出不存在的插件
+	_, err = idx.GetPlugin("nonexistent")
+	if err != ErrPluginNotFound {
+		t.Errorf("expected ErrPluginNotFound, got %v", err)
+	}
+	
+	// 列出所有插件
+	plugins := idx.ListPlugins()
+	if len(plugins) != 1 {
+		t.Errorf("expected 1 plugin, got %d", len(plugins))
+	}
+	
+	// 移除插件
+	err = idx.RemovePlugin("test.plugin")
+	if err != nil {
+		t.Fatalf("RemovePlugin failed: %v", err)
+	}
+	
+	plugins = idx.ListPlugins()
+	if len(plugins) != 0 {
+		t.Errorf("expected 0 plugins after remove, got %d", len(plugins))
+	}
+}
+
+func TestIndexSearch(t *testing.T) {
+	idx := NewIndex()
+	
+	// 添加测试插件
+	idx.AddPlugin(&Plugin{
+		ID:          "calc.plugin",
+		Name:        "Calculator",
+		Description: "A calculator plugin",
+		Tags:        []string{"math", "utility"},
+		Downloads:   500,
+	})
+	
+	idx.AddPlugin(&Plugin{
+		ID:          "json.plugin",
+		Name:        "JSON Tool",
+		Description: "JSON formatter and validator",
+		Tags:        []string{"json", "utility"},
+		Downloads:   300,
+	})
+	
+	idx.AddPlugin(&Plugin{
+		ID:          "clipboard.plugin",
+		Name:        "Clipboard History",
+		Description: "Manage clipboard history",
+		Tags:        []string{"clipboard"},
+		Downloads:   1000,
+	})
+	
+	// 搜索
+	results := idx.Search("utility", 10)
+	if len(results) != 2 {
+		t.Errorf("expected 2 results for 'utility', got %d", len(results))
+	}
+	
+	// 搜索名称
+	results = idx.Search("calc", 10)
+	if len(results) != 1 {
+		t.Errorf("expected 1 result for 'calc', got %d", len(results))
+	}
+	
+	// 搜索描述
+	results = idx.Search("json", 10)
+	if len(results) != 1 {
+		t.Errorf("expected 1 result for 'json', got %d", len(results))
+	}
+	
+	// 限制结果数
+	results = idx.Search("utility", 1)
+	if len(results) != 1 {
+		t.Errorf("expected 1 result with limit, got %d", len(results))
+	}
+}
+
+func TestIndexVersion(t *testing.T) {
+	idx := NewIndex()
+	
+	plugin := &Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0", PublishedAt: time.Now()},
+			{Version: "1.1.0", PublishedAt: time.Now()},
+			{Version: "2.0.0", PublishedAt: time.Now()},
+		},
+		LatestVersion: "2.0.0",
+	}
+	idx.AddPlugin(plugin)
+	
+	// 获取指定版本
+	v, err := idx.GetVersion("test.plugin", "1.1.0")
+	if err != nil {
+		t.Fatalf("GetVersion failed: %v", err)
+	}
+	if v.Version != "1.1.0" {
+		t.Errorf("expected version 1.1.0, got %s", v.Version)
+	}
+	
+	// 获取不存在的版本
+	_, err = idx.GetVersion("test.plugin", "9.9.9")
+	if err != ErrVersionNotFound {
+		t.Errorf("expected ErrVersionNotFound, got %v", err)
+	}
+	
+	// 获取最新版本
+	v, err = idx.GetLatestVersion("test.plugin")
+	if err != nil {
+		t.Fatalf("GetLatestVersion failed: %v", err)
+	}
+	if v.Version != "2.0.0" {
+		t.Errorf("expected latest version 2.0.0, got %s", v.Version)
+	}
+}
+
+func TestIndexRevoke(t *testing.T) {
+	idx := NewIndex()
+	
+	plugin := &Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	}
+	idx.AddPlugin(plugin)
+	
+	// 撤销版本
+	err := idx.RevokeVersion("test.plugin", "1.0.0", "security issue")
+	if err != nil {
+		t.Fatalf("RevokeVersion failed: %v", err)
+	}
+	
+	// 获取被撤销的版本
+	v, err := idx.GetVersion("test.plugin", "1.0.0")
+	if err != ErrPluginRevoked {
+		t.Errorf("expected ErrPluginRevoked, got %v", err)
+	}
+	_ = v
+	
+	// 获取未被撤销的版本
+	v, err = idx.GetVersion("test.plugin", "1.1.0")
+	if err != nil {
+		t.Fatalf("GetVersion for non-revoked failed: %v", err)
+	}
+	if v.Revoked {
+		t.Error("version should not be revoked")
+	}
+}
+
+func TestIndexSaveLoad(t *testing.T) {
+	tmpDir := t.TempDir()
+	path := filepath.Join(tmpDir, "index.json")
+	
+	idx := NewIndex()
+	idx.AddPlugin(&Plugin{
+		ID:   "test.plugin",
+		Name: "Test",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+		},
+	})
+	
+	// 保存
+	err := idx.Save(path)
+	if err != nil {
+		t.Fatalf("Save failed: %v", err)
+	}
+	
+	// 检查文件存在
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		t.Fatal("index file not created")
+	}
+	
+	// 加载
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	
+	// 验证
+	plugin, err := loaded.GetPlugin("test.plugin")
+	if err != nil {
+		t.Fatalf("GetPlugin from loaded failed: %v", err)
+	}
+	if plugin.Name != "Test" {
+		t.Errorf("expected name 'Test', got '%s'", plugin.Name)
+	}
+}
+
+func TestRevokedList(t *testing.T) {
+	r := NewRevokedList()
+	
+	// 撤销插件
+	r.RevokePlugin("bad.plugin", "malware")
+	
+	// 检查撤销状态
+	revoked, reason := r.IsPluginRevoked("bad.plugin")
+	if !revoked {
+		t.Error("plugin should be revoked")
+	}
+	if reason != "malware" {
+		t.Errorf("expected reason 'malware', got '%s'", reason)
+	}
+	
+	// 检查未撤销的插件
+	revoked, _ = r.IsPluginRevoked("good.plugin")
+	if revoked {
+		t.Error("plugin should not be revoked")
+	}
+	
+	// 撤销版本
+	r.RevokeVersion("test.plugin", "1.0.0", "bug")
+	
+	// 检查版本撤销状态
+	revoked, reason = r.IsVersionRevoked("test.plugin", "1.0.0")
+	if !revoked {
+		t.Error("version should be revoked")
+	}
+	if reason != "bug" {
+		t.Errorf("expected reason 'bug', got '%s'", reason)
+	}
+	
+	// 检查未撤销的版本
+	revoked, _ = r.IsVersionRevoked("test.plugin", "1.1.0")
+	if revoked {
+		t.Error("version should not be revoked")
+	}
+}
+
+func TestRevokedListSaveLoad(t *testing.T) {
+	tmpDir := t.TempDir()
+	path := filepath.Join(tmpDir, "revoked.json")
+	
+	r := NewRevokedList()
+	r.RevokePlugin("bad.plugin", "malware")
+	r.RevokeVersion("test.plugin", "1.0.0", "bug")
+	
+	// 保存
+	err := r.Save(path)
+	if err != nil {
+		t.Fatalf("Save failed: %v", err)
+	}
+	
+	// 加载
+	loaded, err := LoadRevokedList(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	
+	// 验证
+	revoked, _ := loaded.IsPluginRevoked("bad.plugin")
+	if !revoked {
+		t.Error("plugin should be revoked after load")
+	}
+	
+	revoked, _ = loaded.IsVersionRevoked("test.plugin", "1.0.0")
+	if !revoked {
+		t.Error("version should be revoked after load")
+	}
+}
+
+func TestClient(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	
+	// 加载索引（从空缓存）
+	err := client.LoadIndex()
+	if err != nil {
+		t.Fatalf("LoadIndex failed: %v", err)
+	}
+	
+	// 搜索（空索引）
+	results := client.Search("test", 10)
+	if len(results) != 0 {
+		t.Errorf("expected 0 results, got %d", len(results))
+	}
+	
+	// 获取插件（不存在）
+	_, err = client.GetPlugin("test.plugin")
+	if err != ErrPluginNotFound {
+		t.Errorf("expected ErrPluginNotFound, got %v", err)
+	}
+}
