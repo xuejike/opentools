@@ -1,0 +1,13 @@
+{
+  "name": "openTools",
+  "slug": "opentools",
+  "identifier": "com.xuejike.opentools",
+  "version": "0.1.0",
+  "copyright": "© 2026 openTools Contributors",
+  "publisher": "xuejike",
+  "license": "MIT",
+  "main": "./cmd/opentools",
+  "windows": {
+    "displayName": "openTools"
+  }
+}

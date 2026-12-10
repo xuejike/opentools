@@ -1,8 +1,30 @@
+# 构建产物
 /build/
+/dist/
 /.mygo/
 mygo_windows_*.syso
 *.exe
 *.test
 *.out
+*.pdb
+
+# 依赖与工具
+/vendor/
 .idea/
 .vscode/
+*.swp
+*.swo
+
+# 操作系统
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 数据文件（运行时生成）
+*.db
+*.db-shm
+*.db-wal
+
+# 基准测试结果
+*.bench
+/benchmarks/results/
