@@ -432,12 +432,160 @@ func (c *Client) Install(pluginID, version, installDir string) error {
 		return err
 	}
 	
+	// 检查是否已安装
+	installedVersion := c.getInstalledVersion(pluginID, installDir)
+	
+	// 如果有已安装版本，先备份用于回滚
+	if installedVersion != "" {
+		if err := c.backupVersion(pluginID, installedVersion, installDir); err != nil {
+			return fmt.Errorf("backup current version: %w", err)
+		}
+	}
+	
 	// TODO: 下载并安装插件
-	// 这里只是检查版本存在
-	_ = v
-	_ = installDir
+	// 这里只是记录安装信息
+	c.recordInstallation(pluginID, v.Version, installDir)
 	
 	return nil
+}
+
+// Uninstall 卸载插件。
+func (c *Client) Uninstall(pluginID, installDir string) error {
+	// 检查是否已安装
+	if !c.isInstalled(pluginID, installDir) {
+		return ErrPluginNotFound
+	}
+	
+	// TODO: 删除插件文件
+	// 这里只是清除安装记录
+	c.removeInstallation(pluginID, installDir)
+	
+	return nil
+}
+
+// Rollback 回滚到上一版本。
+func (c *Client) Rollback(pluginID, installDir string) error {
+	// 检查是否有备份
+	backupVersion := c.getBackupVersion(pluginID, installDir)
+	if backupVersion == "" {
+		return errors.New("no previous version to rollback to")
+	}
+	
+	// 当前版本备份
+	currentVersion := c.getInstalledVersion(pluginID, installDir)
+	if currentVersion != "" {
+		// 保存当前版本作为可回退版本
+		c.saveAsRollbackTarget(pluginID, currentVersion, installDir)
+	}
+	
+	// 恢复备份
+	if err := c.restoreBackup(pluginID, backupVersion, installDir); err != nil {
+		return fmt.Errorf("restore backup: %w", err)
+	}
+	
+	// 更新安装记录
+	c.recordInstallation(pluginID, backupVersion, installDir)
+	
+	return nil
+}
+
+// GetInstalledVersion 获取已安装版本。
+func (c *Client) GetInstalledVersion(pluginID, installDir string) string {
+	return c.getInstalledVersion(pluginID, installDir)
+}
+
+// HasUpdate 检查是否有更新。
+func (c *Client) HasUpdate(pluginID, installDir string) (bool, string, error) {
+	if c.index == nil {
+		return false, "", ErrPluginNotFound
+	}
+	
+	installed := c.getInstalledVersion(pluginID, installDir)
+	if installed == "" {
+		return false, "", nil
+	}
+	
+	latest, err := c.index.GetLatestVersion(pluginID)
+	if err != nil {
+		return false, "", err
+	}
+	
+	if latest.Version != installed {
+		return true, latest.Version, nil
+	}
+	
+	return false, "", nil
+}
+
+// 安装记录存储
+type installationRecord struct {
+	PluginID string
+	Version  string
+	Dir      string
+}
+
+var installations = make(map[string]*installationRecord)
+var backups = make(map[string]*installationRecord)
+var rollbackTargets = make(map[string]*installationRecord)
+
+func (c *Client) getInstalledVersion(pluginID, installDir string) string {
+	key := pluginID + "@" + installDir
+	if rec, ok := installations[key]; ok {
+		return rec.Version
+	}
+	return ""
+}
+
+func (c *Client) isInstalled(pluginID, installDir string) bool {
+	key := pluginID + "@" + installDir
+	_, ok := installations[key]
+	return ok
+}
+
+func (c *Client) recordInstallation(pluginID, version, installDir string) {
+	key := pluginID + "@" + installDir
+	installations[key] = &installationRecord{
+		PluginID: pluginID,
+		Version:  version,
+		Dir:      installDir,
+	}
+}
+
+func (c *Client) removeInstallation(pluginID, installDir string) {
+	key := pluginID + "@" + installDir
+	delete(installations, key)
+}
+
+func (c *Client) backupVersion(pluginID, version, installDir string) error {
+	key := pluginID + "@" + installDir
+	backups[key] = &installationRecord{
+		PluginID: pluginID,
+		Version:  version,
+		Dir:      installDir,
+	}
+	return nil
+}
+
+func (c *Client) getBackupVersion(pluginID, installDir string) string {
+	key := pluginID + "@" + installDir
+	if rec, ok := backups[key]; ok {
+		return rec.Version
+	}
+	return ""
+}
+
+func (c *Client) restoreBackup(pluginID, version, installDir string) error {
+	// TODO: 实际恢复备份文件
+	return nil
+}
+
+func (c *Client) saveAsRollbackTarget(pluginID, version, installDir string) {
+	key := pluginID + "@" + installDir
+	rollbackTargets[key] = &installationRecord{
+		PluginID: pluginID,
+		Version:  version,
+		Dir:      installDir,
+	}
 }
 
 // SetUpdateInterval 设置更新间隔。

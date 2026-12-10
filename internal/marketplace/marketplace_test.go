@@ -333,3 +333,167 @@ func TestClient(t *testing.T) {
 		t.Errorf("expected ErrPluginNotFound, got %v", err)
 	}
 }
+
+func TestClientInstall(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	// 添加测试插件
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	})
+	
+	// 安装最新版
+	err := client.Install("test.plugin", "latest", installDir)
+	if err != nil {
+		t.Fatalf("Install failed: %v", err)
+	}
+	
+	// 检查已安装版本
+	version := client.GetInstalledVersion("test.plugin", installDir)
+	if version != "1.1.0" {
+		t.Errorf("expected version 1.1.0, got %s", version)
+	}
+	
+	// 安装指定版本
+	err = client.Install("test.plugin", "1.0.0", installDir)
+	if err != nil {
+		t.Fatalf("Install specific version failed: %v", err)
+	}
+	
+	version = client.GetInstalledVersion("test.plugin", installDir)
+	if version != "1.0.0" {
+		t.Errorf("expected version 1.0.0, got %s", version)
+	}
+}
+
+func TestClientUninstall(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+		},
+		LatestVersion: "1.0.0",
+	})
+	
+	// 先安装
+	client.Install("test.plugin", "latest", installDir)
+	
+	// 卸载
+	err := client.Uninstall("test.plugin", installDir)
+	if err != nil {
+		t.Fatalf("Uninstall failed: %v", err)
+	}
+	
+	// 检查已卸载
+	version := client.GetInstalledVersion("test.plugin", installDir)
+	if version != "" {
+		t.Errorf("expected empty version after uninstall, got %s", version)
+	}
+	
+	// 卸载不存在的插件
+	err = client.Uninstall("nonexistent.plugin", installDir)
+	if err != ErrPluginNotFound {
+		t.Errorf("expected ErrPluginNotFound, got %v", err)
+	}
+}
+
+func TestClientRollback(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	})
+	
+	// 安装 1.0.0
+	client.Install("test.plugin", "1.0.0", installDir)
+	
+	// 升级到 1.1.0
+	client.Install("test.plugin", "1.1.0", installDir)
+	
+	// 回滚
+	err := client.Rollback("test.plugin", installDir)
+	if err != nil {
+		t.Fatalf("Rollback failed: %v", err)
+	}
+	
+	// 检查版本
+	version := client.GetInstalledVersion("test.plugin", installDir)
+	if version != "1.0.0" {
+		t.Errorf("expected version 1.0.0 after rollback, got %s", version)
+	}
+}
+
+func TestClientHasUpdate(t *testing.T) {
+	tmpDir := t.TempDir()
+	cachePath := filepath.Join(tmpDir, "cache.json")
+	installDir := filepath.Join(tmpDir, "plugins")
+	
+	client := NewClient("https://example.com/index.json", cachePath)
+	client.LoadIndex()
+	
+	client.index.AddPlugin(&Plugin{
+		ID: "test.plugin",
+		Versions: []*Version{
+			{Version: "1.0.0"},
+			{Version: "1.1.0"},
+		},
+		LatestVersion: "1.1.0",
+	})
+	
+	// 未安装
+	hasUpdate, _, _ := client.HasUpdate("test.plugin", installDir)
+	if hasUpdate {
+		t.Error("should not have update when not installed")
+	}
+	
+	// 安装旧版
+	client.Install("test.plugin", "1.0.0", installDir)
+	
+	// 检查更新
+	hasUpdate, newVersion, err := client.HasUpdate("test.plugin", installDir)
+	if err != nil {
+		t.Fatalf("HasUpdate failed: %v", err)
+	}
+	if !hasUpdate {
+		t.Error("should have update")
+	}
+	if newVersion != "1.1.0" {
+		t.Errorf("expected new version 1.1.0, got %s", newVersion)
+	}
+	
+	// 安装最新版
+	client.Install("test.plugin", "1.1.0", installDir)
+	
+	// 不应有更新
+	hasUpdate, _, _ = client.HasUpdate("test.plugin", installDir)
+	if hasUpdate {
+		t.Error("should not have update when latest installed")
+	}
+}
