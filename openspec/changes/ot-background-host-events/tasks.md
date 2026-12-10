@@ -12,7 +12,7 @@
 - [x] 2.3 `ot.shortcut` 注册与冲突
 - [x] 2.4 `ot.timer`（`after`、`every`、`cancel`）
 - [x] 2.5 `ot.text`（`pinyin`、`match`、`formatDate`、`formatNumber`）
-- [ ] 2.6 `window.shown/hidden` 事件
+- [x] 2.6 `window.shown/hidden` 事件
 
 ## 3. 权限界面
 
