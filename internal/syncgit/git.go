@@ -18,6 +18,7 @@ var (
 	ErrPullFailed      = errors.New("pull failed")
 	ErrConflict        = errors.New("merge conflict")
 	ErrInvalidConfig   = errors.New("invalid configuration")
+	ErrNonFastForward  = errors.New("non-fast-forward update")
 )
 
 // Config Git 配置。
@@ -148,6 +149,38 @@ func (c *Client) Push() error {
 	
 	// TODO: 使用 go-git 实现 push
 	return nil
+}
+
+// PushWithRetry 推送更改，处理非快进错误。
+// 当遇到非快进错误时，自动拉取、合并并重试。
+func (c *Client) PushWithRetry(maxRetries int) error {
+	// 检查仓库是否存在
+	if _, err := os.Stat(filepath.Join(c.config.LocalPath, ".git")); os.IsNotExist(err) {
+		return ErrRepoNotFound
+	}
+	
+	for i := 0; i <= maxRetries; i++ {
+		err := c.Push()
+		if err == nil {
+			return nil
+		}
+		
+		// 检查是否是非快进错误
+		if err == ErrNonFastForward {
+			// 拉取并合并
+			if pullErr := c.Pull(); pullErr != nil {
+				return fmt.Errorf("pull after non-fast-forward: %w", pullErr)
+			}
+			
+			// 重试推送
+			continue
+		}
+		
+		// 其他错误直接返回
+		return err
+	}
+	
+	return fmt.Errorf("push failed after %d retries", maxRetries)
 }
 
 // Add 添加文件到暂存区。
