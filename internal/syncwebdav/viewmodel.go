@@ -17,30 +17,48 @@ type ViewModel struct {
 	// 选中的后端
 	SelectedBackend string
 
-	// 后端配置
+	// WebDAV 配置
 	ServerURL string
 	Username  string
 	Password  string
 	SyncDir   string
 
+	// S3 配置
+	S3Endpoint  string
+	S3Region    string
+	S3AccessKey string
+	S3SecretKey string
+	S3Bucket    string
+	S3Prefix    string
+
+	// Git 配置
+	GitURL    string
+	GitBranch string
+	GitAuth   string // "token" 或 "ssh"
+	GitToken  string
+	GitSshKey string
+	GitDir    string
+
+	// 同步口令
+	SyncPassphrase        string
+	SyncPassphraseConfirm string
+
 	// 测试状态
 	TestDone     bool
 	TestDuration string
-	TestWarning  string
+	TestSuccess  bool
+
+	// 同步状态
+	SyncConnected bool
+	SyncBackend   string
+	SyncServer    string
+	SyncDataSize  string
+	LastSyncTime  string
 
 	// 通用设置
 	AutoStart  bool
 	AutoUpdate bool
 	Language   string
-
-	// 内部状态
-	testResults []TestResult
-}
-
-// TestResult 测试结果。
-type TestResult struct {
-	OK   bool
-	Text string
 }
 
 // SettingItem 设置项。
@@ -57,10 +75,17 @@ func NewViewModel() *ViewModel {
 		SyncStep:        0,
 		SelectedBackend: "",
 		SyncDir:         "/openTools/",
+		GitBranch:       "main",
+		GitAuth:         "token",
+		GitDir:          "/",
 		AutoStart:       false,
 		AutoUpdate:      true,
 		Language:        "zh-CN",
-		testResults:     make([]TestResult, 0),
+		SyncConnected:   false,
+		SyncBackend:     "未配置",
+		SyncServer:      "-",
+		SyncDataSize:    "-",
+		LastSyncTime:    "从未",
 	}
 }
 
@@ -160,12 +185,97 @@ func (vm *ViewModel) CanProceed() bool {
 	case "webdav":
 		return vm.ServerURL != "" && vm.Username != "" && vm.Password != ""
 	case "s3":
-		return vm.ServerURL != "" && vm.Username != "" && vm.Password != ""
+		return vm.S3Endpoint != "" && vm.S3AccessKey != "" && vm.S3SecretKey != "" && vm.S3Bucket != ""
 	case "git":
-		return vm.ServerURL != ""
+		if vm.GitAuth == "token" {
+			return vm.GitURL != "" && vm.GitToken != ""
+		}
+		return vm.GitURL != "" && vm.GitSshKey != ""
 	default:
 		return false
 	}
+}
+
+// CanFinish 是否可以完成设置。
+func (vm *ViewModel) CanFinish() bool {
+	return vm.SyncPassphrase != "" && vm.SyncPassphrase == vm.SyncPassphraseConfirm && len(vm.SyncPassphrase) >= 8
+}
+
+// PassphraseStrength 口令强度（0-1）。
+func (vm *ViewModel) PassphraseStrength() float64 {
+	if vm.SyncPassphrase == "" {
+		return 0
+	}
+	strength := 0.0
+	// 长度
+	if len(vm.SyncPassphrase) >= 8 {
+		strength += 0.3
+	}
+	if len(vm.SyncPassphrase) >= 12 {
+		strength += 0.2
+	}
+	// 包含数字
+	hasDigit := false
+	for _, c := range vm.SyncPassphrase {
+		if c >= '0' && c <= '9' {
+			hasDigit = true
+			break
+		}
+	}
+	if hasDigit {
+		strength += 0.2
+	}
+	// 包含特殊字符
+	hasSpecial := false
+	for _, c := range vm.SyncPassphrase {
+		if (c >= '!' && c <= '/') || (c >= ':' && c <= '@') {
+			hasSpecial = true
+			break
+		}
+	}
+	if hasSpecial {
+		strength += 0.3
+	}
+	return strength
+}
+
+// SetGitAuth 设置 Git 认证方式。
+func (vm *ViewModel) SetGitAuth(auth string) {
+	vm.GitAuth = auth
+}
+
+// FinishSetup 完成设置。
+func (vm *ViewModel) FinishSetup() {
+	// 由宿主处理实际保存
+	vm.SyncStep = 3
+	vm.SyncConnected = true
+	vm.SyncBackend = vm.BackendName()
+	switch vm.SelectedBackend {
+	case "webdav":
+		vm.SyncServer = vm.ServerURL
+	case "s3":
+		vm.SyncServer = vm.S3Endpoint + "/" + vm.S3Bucket
+	case "git":
+		vm.SyncServer = vm.GitURL
+	}
+}
+
+// SyncNow 立即同步。
+func (vm *ViewModel) SyncNow() {
+	// 由宿主处理
+}
+
+// ChangePassphrase 修改口令。
+func (vm *ViewModel) ChangePassphrase() {
+	vm.SyncStep = 2
+}
+
+// ResetSync 重置同步。
+func (vm *ViewModel) ResetSync() {
+	// 由宿主处理
+	vm.SyncStep = 0
+	vm.SyncConnected = false
+	vm.SelectedBackend = ""
 }
 
 // --- 连接测试 ---
@@ -174,36 +284,24 @@ func (vm *ViewModel) CanProceed() bool {
 func (vm *ViewModel) TestConnection() {
 	start := time.Now()
 
-	vm.testResults = make([]TestResult, 0)
-
-	// 模拟测试步骤
-	vm.testResults = append(vm.testResults, TestResult{
-		OK:   vm.ServerURL != "",
-		Text: "连接服务器",
-	})
-	vm.testResults = append(vm.testResults, TestResult{
-		OK:   vm.Username != "" && vm.Password != "",
-		Text: "身份验证",
-	})
-	vm.testResults = append(vm.testResults, TestResult{
-		OK:   true,
-		Text: "读写测试",
-	})
+	// 模拟测试
+	success := false
+	switch vm.SelectedBackend {
+	case "webdav":
+		success = vm.ServerURL != "" && vm.Username != "" && vm.Password != ""
+	case "s3":
+		success = vm.S3Endpoint != "" && vm.S3AccessKey != "" && vm.S3SecretKey != "" && vm.S3Bucket != ""
+	case "git":
+		if vm.GitAuth == "token" {
+			success = vm.GitURL != "" && vm.GitToken != ""
+		} else {
+			success = vm.GitURL != "" && vm.GitSshKey != ""
+		}
+	}
 
 	vm.TestDone = true
+	vm.TestSuccess = success
 	vm.TestDuration = fmt.Sprintf("%dms", time.Since(start).Milliseconds())
-
-	// 检查警告
-	if vm.ServerURL != "" && vm.ServerURL[len(vm.ServerURL)-1] != '/' {
-		vm.TestWarning = "服务地址建议以 / 结尾"
-	} else {
-		vm.TestWarning = ""
-	}
-}
-
-// TestResultCount 测试结果数。
-func (vm *ViewModel) TestResultCount() int {
-	return len(vm.testResults)
 }
 
 // --- 语言选项 ---

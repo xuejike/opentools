@@ -109,13 +109,13 @@
         </column>
       </scroll>
 
-      <!-- 同步设置 - 配置后端 -->
-      <scroll v-if="activeSetting === 'sync' && syncStep === 1" grow="1">
+      <!-- 同步设置 - 配置 WebDAV -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 1 && selectedBackend === 'webdav'" grow="1">
         <column padding="28" gap="20">
           <!-- 返回 -->
           <row gap="8" align="center" @click="prevStep">
             <icon name="chevron-left" size="18" :color="theme.textMuted" />
-            <text font-size="18" font-weight="700">配置 · {{ backendName }} WebDAV</text>
+            <text font-size="18" font-weight="700">配置 · WebDAV</text>
           </row>
 
           <!-- 服务地址 -->
@@ -172,14 +172,12 @@
 
           <!-- 测试结果 -->
           <column v-if="testDone" gap="8" padding="12" radius="8" :background="theme.surfaceHover">
-            <row v-for="r in testResults" gap="8" align="center">
-              <icon :name="r.ok ? 'circle-check' : 'circle-x'" size="16"
-                    :color="r.ok ? '#22c55e' : '#ef4444'" />
-              <text font-size="12" :color="r.ok ? theme.text : '#ef4444'">{{ r.text }}</text>
-            </row>
-            <row v-if="testWarning" gap="8" align="center">
-              <icon name="triangle-alert" size="16" color="#d97706" />
-              <text font-size="12" color="#d97706">{{ testWarning }}</text>
+            <row gap="8" align="center">
+              <icon :name="testSuccess ? 'circle-check' : 'circle-x'" size="16"
+                    :color="testSuccess ? '#22c55e' : '#ef4444'" />
+              <text font-size="12" :color="testSuccess ? theme.text : '#ef4444'">
+                {{ testSuccess ? '连接成功' : '连接失败' }}
+              </text>
             </row>
           </column>
 
@@ -188,6 +186,305 @@
             <button variant="ghost" @click="prevStep">上一步</button>
             <button variant="primary" @click="nextStep" :disabled="!canProceed">
               下一步：设置同步口令
+            </button>
+          </row>
+        </column>
+      </scroll>
+
+      <!-- 同步设置 - 配置 S3 -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 1 && selectedBackend === 's3'" grow="1">
+        <column padding="28" gap="20">
+          <!-- 返回 -->
+          <row gap="8" align="center" @click="prevStep">
+            <icon name="chevron-left" size="18" :color="theme.textMuted" />
+            <text font-size="18" font-weight="700">配置 · S3</text>
+          </row>
+
+          <!-- 服务端点 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">服务端点 (Endpoint)</text>
+            <text-input v-model="s3Endpoint" bind="input" grow="1" font-size="13"
+                        placeholder="https://s3.cn-north-1.qiniucs.com" />
+          </column>
+
+          <!-- 区域 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">区域 (Region)</text>
+            <text-input v-model="s3Region" bind="input" grow="1" font-size="13"
+                        placeholder="cn-north-1" />
+          </column>
+
+          <!-- Access Key -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">Access Key ID</text>
+            <text-input v-model="s3AccessKey" bind="input" grow="1" font-size="13"
+                        placeholder="AKIAIOSFODNN7EXAMPLE" />
+          </column>
+
+          <!-- Secret Key -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">Secret Access Key</text>
+            <text-input v-model="s3SecretKey" bind="input" grow="1" font-size="13"
+                        placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" type="password" />
+          </column>
+
+          <!-- 存储桶 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">存储桶名称 (Bucket)</text>
+            <text-input v-model="s3Bucket" bind="input" grow="1" font-size="13"
+                        placeholder="my-opentools-sync" />
+          </column>
+
+          <!-- 前缀 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">对象前缀 (可选)</text>
+            <text-input v-model="s3Prefix" bind="input" grow="1" font-size="13"
+                        placeholder="opentools/" />
+          </column>
+
+          <!-- 提示 -->
+          <row gap="8" align="start" padding="12" radius="8" :background="theme.surfaceHover">
+            <icon name="info" size="15" :color="theme.accent" />
+            <column gap="4" grow="1">
+              <text font-size="12">
+                使用 S3 兼容存储时，请确保存储桶已创建且有读写权限。推荐使用 IAM 子用户的访问密钥。
+              </text>
+            </column>
+          </row>
+
+          <!-- 测试连接 -->
+          <row gap="12" align="center">
+            <button variant="outline" @click="testConnection">
+              <icon name="plug-zap" size="15" />
+              <text>测试连接</text>
+            </button>
+            <text v-if="testDone" font-size="12" :color="theme.textMuted">
+              已完成测试，耗时 {{ testDuration }}
+            </text>
+          </row>
+
+          <!-- 底部按钮 -->
+          <row justify="end" gap="12">
+            <button variant="ghost" @click="prevStep">上一步</button>
+            <button variant="primary" @click="nextStep" :disabled="!canProceed">
+              下一步：设置同步口令
+            </button>
+          </row>
+        </column>
+      </scroll>
+
+      <!-- 同步设置 - 配置 Git -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 1 && selectedBackend === 'git'" grow="1">
+        <column padding="28" gap="20">
+          <!-- 返回 -->
+          <row gap="8" align="center" @click="prevStep">
+            <icon name="chevron-left" size="18" :color="theme.textMuted" />
+            <text font-size="18" font-weight="700">配置 · Git</text>
+          </row>
+
+          <!-- 仓库地址 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">仓库地址</text>
+            <text-input v-model="gitUrl" bind="input" grow="1" font-size="13"
+                        placeholder="https://gitee.com/user/opentools-sync.git" />
+          </column>
+
+          <!-- 分支 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">分支</text>
+            <text-input v-model="gitBranch" bind="input" grow="1" font-size="13"
+                        placeholder="main" />
+          </column>
+
+          <!-- 认证方式 -->
+          <column gap="8">
+            <text font-size="12" font-weight="500">认证方式</text>
+            <row gap="12">
+              <row gap="6" align="center" @click="setGitAuth('token')">
+                <radio :checked="gitAuth === 'token'" />
+                <text font-size="13">访问令牌</text>
+              </row>
+              <row gap="6" align="center" @click="setGitAuth('ssh')">
+                <radio :checked="gitAuth === 'ssh'" />
+                <text font-size="13">SSH 密钥</text>
+              </row>
+            </row>
+          </column>
+
+          <!-- 访问令牌 -->
+          <column v-if="gitAuth === 'token'" gap="4">
+            <text font-size="12" font-weight="500">访问令牌</text>
+            <text-input v-model="gitToken" bind="input" grow="1" font-size="13"
+                        placeholder="ghp_xxxxxxxxxxxx" type="password" />
+          </column>
+
+          <!-- SSH 密钥路径 -->
+          <column v-if="gitAuth === 'ssh'" gap="4">
+            <text font-size="12" font-weight="500">SSH 私钥路径</text>
+            <row gap="8">
+              <text-input v-model="gitSshKey" bind="input" grow="1" font-size="13"
+                          placeholder="~/.ssh/id_rsa" />
+              <button variant="outline">浏览</button>
+            </row>
+          </column>
+
+          <!-- 提交目录 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">仓库内目录</text>
+            <text-input v-model="gitDir" bind="input" grow="1" font-size="13"
+                        placeholder="/" />
+          </column>
+
+          <!-- 提示 -->
+          <row gap="8" align="start" padding="12" radius="8" :background="theme.surfaceHover">
+            <icon name="info" size="15" :color="theme.accent" />
+            <column gap="4" grow="1">
+              <text font-size="12">
+                推荐使用私有仓库存储同步数据。Gitee/GitHub 均支持个人访问令牌认证。
+              </text>
+            </column>
+          </row>
+
+          <!-- 测试连接 -->
+          <row gap="12" align="center">
+            <button variant="outline" @click="testConnection">
+              <icon name="plug-zap" size="15" />
+              <text>测试连接</text>
+            </button>
+            <text v-if="testDone" font-size="12" :color="theme.textMuted">
+              已完成测试，耗时 {{ testDuration }}
+            </text>
+          </row>
+
+          <!-- 底部按钮 -->
+          <row justify="end" gap="12">
+            <button variant="ghost" @click="prevStep">上一步</button>
+            <button variant="primary" @click="nextStep" :disabled="!canProceed">
+              下一步：设置同步口令
+            </button>
+          </row>
+        </column>
+      </scroll>
+
+      <!-- 同步设置 - 设置同步口令 -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 2" grow="1">
+        <column padding="28" gap="20">
+          <!-- 返回 -->
+          <row gap="8" align="center" @click="prevStep">
+            <icon name="chevron-left" size="18" :color="theme.textMuted" />
+            <text font-size="18" font-weight="700">设置同步口令</text>
+          </row>
+
+          <text font-size="13" :color="theme.textMuted">
+            同步口令用于端到端加密。数据在本机加密后再上传，服务端只能看到密文。
+          </text>
+
+          <!-- 同步口令 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">同步口令</text>
+            <text-input v-model="syncPassphrase" bind="input" grow="1" font-size="13"
+                        placeholder="输入同步口令" type="password" />
+          </column>
+
+          <!-- 确认口令 -->
+          <column gap="4">
+            <text font-size="12" font-weight="500">确认口令</text>
+            <text-input v-model="syncPassphraseConfirm" bind="input" grow="1" font-size="13"
+                        placeholder="再次输入同步口令" type="password" />
+          </column>
+
+          <!-- 口令强度提示 -->
+          <row v-if="syncPassphrase != ''" gap="8" align="center">
+            <box width="100" height="4" radius="2" :background="theme.surfaceHover">
+              <box :width="passphraseStrength * 100" height="4" radius="2"
+                   :background="passphraseStrength > 0.6 ? '#22c55e' : passphraseStrength > 0.3 ? '#d97706' : '#ef4444'" />
+            </box>
+            <text font-size="11" :color="theme.textMuted">
+              {{ passphraseStrength > 0.6 ? '强' : passphraseStrength > 0.3 ? '中' : '弱' }}
+            </text>
+          </row>
+
+          <!-- 警告 -->
+          <row gap="8" align="start" padding="12" radius="8" background="#fef3c7">
+            <icon name="triangle-alert" size="15" color="#d97706" />
+            <column gap="4" grow="1">
+              <text font-size="12" color="#92400e">
+                请牢记同步口令！忘记后无法找回，也无法在其他设备上同步数据。
+              </text>
+            </column>
+          </row>
+
+          <!-- 底部按钮 -->
+          <row justify="end" gap="12">
+            <button variant="ghost" @click="prevStep">上一步</button>
+            <button variant="primary" @click="finishSetup" :disabled="!canFinish">
+              完成设置
+            </button>
+          </row>
+        </column>
+      </scroll>
+
+      <!-- 同步设置 - 同步状态 -->
+      <scroll v-if="activeSetting === 'sync' && syncStep === 3" grow="1">
+        <column padding="28" gap="20">
+          <text font-size="22" font-weight="700">同步状态</text>
+
+          <!-- 状态卡片 -->
+          <row padding="16" radius="12" :background="theme.surfaceHover" gap="16" align="center">
+            <box width="48" height="48" radius="24" 
+                 :background="syncConnected ? '#22c55e' : '#ef4444'"
+                 align="center">
+              <icon :name="syncConnected ? 'check' : 'x'" size="24" color="white" />
+            </box>
+            <column gap="4" grow="1">
+              <text font-size="16" font-weight="600">
+                {{ syncConnected ? '已连接' : '未连接' }}
+              </text>
+              <text font-size="12" :color="theme.textMuted">
+                {{ syncBackend }} · 上次同步：{{ lastSyncTime }}
+              </text>
+            </column>
+          </row>
+
+          <!-- 同步信息 -->
+          <column gap="12">
+            <row gap="16" align="center">
+              <text font-size="13" width="120">后端类型</text>
+              <text font-size="13" :color="theme.textMuted">{{ syncBackend }}</text>
+            </row>
+            <divider />
+            <row gap="16" align="center">
+              <text font-size="13" width="120">服务器</text>
+              <text font-size="13" :color="theme.textMuted">{{ syncServer }}</text>
+            </row>
+            <divider />
+            <row gap="16" align="center">
+              <text font-size="13" width="120">数据大小</text>
+              <text font-size="13" :color="theme.textMuted">{{ syncDataSize }}</text>
+            </row>
+            <divider />
+            <row gap="16" align="center">
+              <text font-size="13" width="120">加密状态</text>
+              <row gap="6" align="center">
+                <icon name="lock" size="14" color="#22c55e" />
+                <text font-size="13" color="#22c55e">端到端加密</text>
+              </row>
+            </row>
+          </column>
+
+          <!-- 操作按钮 -->
+          <row gap="12">
+            <button variant="outline" @click="syncNow">
+              <icon name="refresh-cw" size="15" />
+              <text>立即同步</text>
+            </button>
+            <button variant="outline" @click="changePassphrase">
+              <icon name="key" size="15" />
+              <text>修改口令</text>
+            </button>
+            <button variant="ghost" @click="resetSync">
+              <icon name="trash-2" size="15" color="#ef4444" />
+              <text font-size="13" color="#ef4444">重置同步</text>
             </button>
           </row>
         </column>
