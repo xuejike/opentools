@@ -18,7 +18,7 @@
 - [x] 3.1 `sync` 清单解析与触发器安装
 - [x] 3.2 outbox 到分段、应用时关闭触发器
 - [x] 3.3 `sync.applied`、`ot.sync.status()`
-- [ ] 3.4 `_ot_pending` 与 schema 版本处理
+- [x] 3.4 `_ot_pending` 与 schema 版本处理
 - [ ] 3.5 `otp check` 表要求校验
 
 ## 4. 界面
