@@ -17,13 +17,15 @@ type SearchResult struct {
 
 // Search 在索引中搜索匹配查询的应用。
 // 返回按匹配精度和使用频次排序的结果。
+// 当没有匹配时，返回全部应用（按使用频次排序），避免列表高度跳动。
 func (idx *Indexer) Search(query string) []SearchResult {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
-		return nil
+		// 空查询：返回全部应用，按使用频次排序
+		return idx.allAppsByUsage()
 	}
 
 	var results []SearchResult
@@ -46,6 +48,27 @@ func (idx *Indexer) Search(query string) []SearchResult {
 		return cmp.Compare(b.UsageCount, a.UsageCount) // 使用次数多的靠前
 	})
 
+	// 没有匹配时，返回全部应用（按使用频次排序），避免列表高度跳动
+	if len(results) == 0 {
+		return idx.allAppsByUsage()
+	}
+
+	return results
+}
+
+// allAppsByUsage 返回全部应用，按使用频次降序排序。
+func (idx *Indexer) allAppsByUsage() []SearchResult {
+	results := make([]SearchResult, 0, len(idx.apps))
+	for _, app := range idx.apps {
+		results = append(results, SearchResult{
+			App:        app,
+			Score:      999, // 最低优先级
+			UsageCount: idx.counts[app.Path],
+		})
+	}
+	slices.SortStableFunc(results, func(a, b SearchResult) int {
+		return cmp.Compare(b.UsageCount, a.UsageCount)
+	})
 	return results
 }
 

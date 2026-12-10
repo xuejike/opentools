@@ -32,10 +32,9 @@ var uiFS embed.FS
 var defaultShortcuts = []string{"Alt+Space", "Alt+Shift+Space", "Ctrl+Space"}
 
 const (
-	panelWidth     = 680
-	panelHeight    = 420
-	compactHeight  = 64 // 仅搜索框时的紧凑高度
-	iconSize       = 28 // DIPs
+	panelWidth    = 680
+	compactHeight = 64 // 初始/最小高度（仅搜索框）
+	iconSize      = 28 // DIPs
 )
 
 // Launcher 是启动器的主控制器。
@@ -63,14 +62,15 @@ type Launcher struct {
 	icons    map[string]*ui.Bitmap
 	iconHandles map[string]string // 图标 handle 名字映射
 
+	// 异步图标加载（仅 UI 线程访问 icons/iconHandles/iconPending/iconGen）
+	iconReq     chan iconRequest  // 图标加载请求队列
+	iconPending map[string]bool   // 正在加载中的路径，避免重复请求
+	iconGen     uint64            // 窗口重建代号，丢弃过期的异步结果
+
 	// 异步搜索状态
 	searchMu    sync.Mutex
 	searchTimer *time.Timer
 	searchGen   uint64
-
-	// 动态窗口高度状态
-	prevHasResults bool // 上一次渲染时是否有结果
-	prevHeight     int  // 上一次窗口高度
 
 	quitting bool
 }
@@ -80,13 +80,19 @@ func NewLauncher(db *store.DB) *Launcher {
 	indexer := index.NewIndexer(db)
 	engine := core.NewEngine(indexer)
 
-	return &Launcher{
+	l := &Launcher{
 		db:          db,
 		engine:      engine,
 		indexer:     indexer,
 		icons:       make(map[string]*ui.Bitmap),
 		iconHandles: make(map[string]string),
+		iconReq:     make(chan iconRequest, 256),
+		iconPending: make(map[string]bool),
 	}
+	// 启动单个图标加载 worker：串行提取避免并发 COM 调用冲击 Shell，
+	// 同时在后台完成，不阻塞 UI 线程。
+	go l.iconWorker()
+	return l
 }
 
 // Ready 在 MyGo 就绪后调用，初始化面板和快捷键。
@@ -121,9 +127,11 @@ func (l *Launcher) Ready() {
 
 // createPanel 在指定屏幕创建面板（由 DisplayManager 调用）。
 func (l *Launcher) createPanel(d mygo.Display) *mygo.Window {
-	// 跨缩放屏重建时清除图标缓存
+	// 跨缩放屏重建时清除图标缓存并作废在途的异步加载
 	l.icons = make(map[string]*ui.Bitmap)
 	l.iconHandles = make(map[string]string)
+	l.iconPending = make(map[string]bool)
+	l.iconGen++
 
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title:         "openTools",
@@ -141,9 +149,9 @@ func (l *Launcher) createPanel(d mygo.Display) *mygo.Window {
 		Content:       ui.View(l.view),
 	})
 
-	// 锁定窗口尺寸范围（允许程序化 SetSize，但禁止用户拖拽）
+	// 锁定窗口宽度，允许高度根据内容自适应
 	w.SetMinimumSize(panelWidth, compactHeight)
-	w.SetMaximumSize(panelWidth, panelHeight+40)
+	w.SetMaximumSize(panelWidth, 800) // 高度上限防止内容过多
 
 	// 面板关闭时隐藏而非销毁
 	w.OnClose(func(e *mygo.CloseEvent) {
@@ -196,13 +204,8 @@ func (l *Launcher) registerShortcut() {
 func (l *Launcher) Show() {
 	// 重置状态
 	l.query = ""
-	l.results = nil
 	l.chosen = 0
 	l.loading = false
-
-	// 重置动态高度状态
-	l.prevHasResults = false
-	l.prevHeight = compactHeight
 
 	// 取消待执行的搜索
 	l.searchMu.Lock()
@@ -215,10 +218,8 @@ func (l *Launcher) Show() {
 	// 使用 DisplayManager 显示（自动处理跨 DPI 屏幕）
 	l.dm.Show()
 
-	// 显示后设置为紧凑高度（无结果状态）
-	if w := l.dm.CurrentWindow(); w != nil {
-		w.SetSize(panelWidth, compactHeight)
-	}
+	// 显示全部应用（按使用频次排序）
+	l.scheduleSearch("")
 }
 
 // toggle 切换面板显示/隐藏。
@@ -252,25 +253,9 @@ func (l *Launcher) view(c *ui.Context) {
 	// 渲染 DSL 文档
 	l.panelDoc.Render(c, "panel")
 
-	// 动态调整窗口高度：有结果时完整高度，无结果时仅搜索框
-	// loading 时不改变高度，避免输入过程中反复闪烁
-	hasResults := len(l.results) > 0
-	targetHeight := panelHeight + 40 // 额外空间容纳 footer
-	if !hasResults {
-		targetHeight = compactHeight
-	}
-
-	// 仅在高度确实需要变化时才调整（loading 时不收缩）
-	if targetHeight != l.prevHeight {
-		l.prevHeight = targetHeight
-		l.prevHasResults = hasResults
-
-		if w := l.dm.CurrentWindow(); w != nil {
-			_, currentH := w.Size()
-			if currentH != targetHeight {
-				w.SetSize(panelWidth, targetHeight)
-			}
-		}
+	// 自动调整窗口高度（根据内容测量值，带动画过渡）
+	if w := l.dm.CurrentWindow(); w != nil {
+		l.panelDoc.FitWindowAnimated(w, "panel", 150*time.Millisecond)
 	}
 }
 
@@ -307,6 +292,15 @@ func (l *Launcher) initUI() error {
 		dsl.WithHost(l.host),
 		dsl.WithViewModel("panel", l.panelVM),
 		dsl.WithProvide(l),
+		// 动作线程安全提交 + 动作结束后自动请求重绘。
+		// 不接这两项时，方向键等动作不会触发重绘，选中高亮只能等光标闪烁
+		// 等偶然事件才刷新，表现为"方向键选择卡顿"。
+		dsl.WithRunOnMain(mygo.RunOnMain),
+		dsl.WithRefresh(func() {
+			if w := l.dm.CurrentWindow(); w != nil {
+				w.Invalidate()
+			}
+		}),
 	)
 	if err != nil {
 		return err
@@ -354,38 +348,49 @@ func (l *Launcher) requestSearch(q string) {
 }
 
 func (l *Launcher) choose(i int) {
-	if i < 0 {
-		i = 0
-	}
-	if i >= len(l.results) {
-		i = len(l.results) - 1
-	}
-	if i >= 0 {
-		l.chosen = i
-	}
+	// 选择状态须在 UI 线程修改，否则与渲染读/搜索结果写入产生数据竞争；
+	// 同时调用 list.Choose（清除 selKey，避免 Key 模式下选中跟随旧项）
+	// 与 ScrollIntoView（让选中项保持在可视区域），否则方向键导航会
+	// "跑出可视范围"或"选中不跟随"。
+	mygo.RunOnMain(func() {
+		if i < 0 {
+			i = 0
+		}
+		if i >= len(l.results) {
+			i = len(l.results) - 1
+		}
+		if i >= 0 {
+			l.list.Choose(i)
+			l.list.ScrollIntoView(i)
+		}
+	})
 }
 
 func (l *Launcher) open() {
-	if l.chosen < 0 || l.chosen >= len(l.results) {
+	// 在 UI 线程读取选中项并隐藏面板（避免与搜索写入/渲染读竞争）
+	var app *store.App
+	mygo.RunOnMain(func() {
+		if l.chosen >= 0 && l.chosen < len(l.results) {
+			app = l.results[l.chosen].App
+		}
+		l.dm.Hide()
+	})
+	if app == nil {
 		return
 	}
-	selected := &l.results[l.chosen]
 
-	// 隐藏面板
-	l.dm.Hide()
-
-	// 启动应用
+	// 启动应用（后台执行，不阻塞 UI）
 	if err := mygo.Shell.LaunchApp(mygo.InstalledApp{
-		Path: selected.App.Path,
-		Name: selected.App.Name,
-		ID:   selected.App.ID,
+		Path: app.Path,
+		Name: app.Name,
+		ID:   app.ID,
 	}); err != nil {
 		log.Printf("启动应用失败: %v", err)
 		return
 	}
 
 	// 更新使用频次
-	if err := l.indexer.IncrementUsage(selected.App.Path); err != nil {
+	if err := l.indexer.IncrementUsage(app.Path); err != nil {
 		log.Printf("更新使用频次失败: %v", err)
 	}
 }
@@ -395,9 +400,12 @@ func (l *Launcher) hide() {
 }
 
 func (l *Launcher) clearQuery() {
-	l.query = ""
-	l.results = nil
-	l.chosen = 0
+	// 清空状态须在 UI 线程，避免与渲染读竞争
+	mygo.RunOnMain(func() {
+		l.query = ""
+		l.results = nil
+		l.chosen = 0
+	})
 }
 
 // scheduleSearch 调度异步搜索。
@@ -410,18 +418,7 @@ func (l *Launcher) scheduleSearch(query string) {
 	gen := l.searchGen
 	l.searchMu.Unlock()
 
-	// 空查询立即清空结果
-	if query == "" {
-		mygo.RunOnMain(func() {
-			l.results = nil
-			l.loading = false
-			l.chosen = 0
-		})
-		return
-	}
-
-	// loading 时不清空 results，避免窗口反复伸缩闪烁
-	// 窗口高度只在结果真正变化时才调整
+	// 空查询也显示全部应用（按使用频次排序）
 	l.loading = true
 
 	// debounce 16ms
@@ -445,6 +442,9 @@ func (l *Launcher) scheduleSearch(query string) {
 			l.loading = false
 			if len(items) > 0 {
 				l.chosen = 0
+				// 重置列表滚动位置到顶部，并选中第一项
+				l.list.ScrollTo(0, ui.Start)
+				l.list.Choose(0)
 			} else {
 				l.chosen = -1
 			}
@@ -457,36 +457,81 @@ func (l *Launcher) scheduleSearch(query string) {
 	l.searchMu.Unlock()
 }
 
-// ensureIcon 确保图标已加载。
+// ensureIcon 按需触发图标异步加载。
+// 渲染期调用：不阻塞 UI 线程，图标就绪后由 worker 提交到主线程注册并请求重绘。
 func (l *Launcher) ensureIcon(path string) {
 	if _, ok := l.icons[path]; ok {
 		return
 	}
+	if l.iconPending[path] {
+		return // 已在加载队列中，避免重复请求
+	}
+	l.iconPending[path] = true
 
 	scale := l.dm.CurrentScale()
 	if scale < 1.0 {
 		scale = 1.0
 	}
-
-	var bitmap *ui.Bitmap
-	if data, err := mygo.Shell.FileIcon(path, int(iconSize*scale)); err == nil {
-		bitmap, _ = ui.DecodeBitmap(data)
+	req := iconRequest{
+		path: path,
+		size: int(iconSize * scale),
+		gen:  l.iconGen,
 	}
-	l.icons[path] = bitmap
+	select {
+	case l.iconReq <- req:
+		// 已入队
+	default:
+		// 队列满：丢弃本次请求，下一帧渲染会重试
+		delete(l.iconPending, path)
+	}
+}
 
-	// 生成 handle 名字
-	if bitmap != nil {
-		handle := "icon_" + strings.ReplaceAll(path, "/", "_")
-		handle = strings.ReplaceAll(handle, "\\", "_")
-		handle = strings.ReplaceAll(handle, ":", "_")
-		handle = strings.ReplaceAll(handle, ".", "_")
-		handle = strings.ReplaceAll(handle, " ", "_")
-		l.iconHandles[path] = handle
-		// 注册图标到 DSL Host
-		if l.host != nil {
-			l.host.Icon(handle, bitmap)
+// iconRequest 是图标加载 worker 的任务。
+type iconRequest struct {
+	path string
+	size int
+	gen  uint64 // 提交时的窗口代号，过期则丢弃结果
+}
+
+// iconWorker 串行提取图标（避免并发 COM 调用冲击 Shell），
+// 完成后提交到主线程注册位图并请求重绘。
+func (l *Launcher) iconWorker() {
+	initCOM()
+	defer uninitCOM()
+	for req := range l.iconReq {
+		var bitmap *ui.Bitmap
+		if data, err := mygo.Shell.FileIcon(req.path, req.size); err == nil {
+			bitmap, _ = ui.DecodeBitmap(data)
 		}
+		// 提交到主线程：检查窗口代号，过期则丢弃（窗口已重建，缓存已清空）
+		mygo.RunOnMain(func() {
+			if req.gen != l.iconGen {
+				return
+			}
+			delete(l.iconPending, req.path)
+			l.icons[req.path] = bitmap
+			if bitmap != nil {
+				handle := iconHandleName(req.path)
+				l.iconHandles[req.path] = handle
+				if l.host != nil {
+					l.host.Image(handle, bitmap)
+				}
+			}
+			if w := l.dm.CurrentWindow(); w != nil {
+				w.Invalidate()
+			}
+		})
 	}
+}
+
+// iconHandleName 根据路径生成稳定的 handle 名字。
+func iconHandleName(path string) string {
+	h := "icon_" + strings.ReplaceAll(path, "/", "_")
+	h = strings.ReplaceAll(h, "\\", "_")
+	h = strings.ReplaceAll(h, ":", "_")
+	h = strings.ReplaceAll(h, ".", "_")
+	h = strings.ReplaceAll(h, " ", "_")
+	return h
 }
 
 // setupTray 创建托盘图标。

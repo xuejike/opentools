@@ -1,5 +1,5 @@
-<template name="panel">
-  <column fill>
+<template name="panel" auto-height>
+  <column>
     <!-- 搜索框 -->
     <row padding="16 18" gap="12" align="center">
       <icon name="search" size="20" :color="theme.textMuted" />
@@ -8,14 +8,14 @@
                   @change="requestSearch" @submit="openSelected" />
     </row>
 
-    <!-- 结果列表（有数据时显示，限制高度避免无限长） -->
-    <box v-if="hasResults()" height="300">
+    <!-- 结果列表（有搜索词时显示，限制高度避免无限长） -->
+    <box v-if="queryText() != ''" height="300">
       <divider />
-      <list state="list" :count="resultCount()" padding="6" @submit="openSelected">
+      <list state="list" :count="resultCount()" @submit="openSelected">
         <item>
-          <row padding="6 10" gap="12" align="center" radius="8" :background="rowBackground(i)">
+          <row padding="6 10" gap="12" align="center" radius="8">
             <!-- 应用图标 -->
-            <avatar v-if="!hasIcon(i)" :label="appName(i)" size="28" :color="rowMuted(i)" />
+            <avatar v-if="!hasIcon(i)" :name="appName(i)" size="28" />
             <image v-else :handle="iconHandle(i)" width="28" height="28" />
             <column grow="1" gap="1">
               <text single-line :color="rowText(i)">{{ appName(i) }}</text>
@@ -27,8 +27,8 @@
       <divider />
     </box>
 
-    <!-- 底部提示 -->
-    <row v-if="hasResults()" padding="8 16" gap="16">
+    <!-- 底部提示（有搜索词时显示） -->
+    <row v-if="queryText() != ''" padding="8 16" gap="16">
       <text font-size="11" :color="theme.textMuted" grow="1">{{ shortcutText() }} 呼出/隐藏</text>
       <text font-size="11" :color="theme.textMuted">↑↓ 选择   ↵ 打开   Esc 关闭</text>
     </row>
