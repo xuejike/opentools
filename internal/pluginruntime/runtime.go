@@ -17,6 +17,7 @@ import (
 	"github.com/xuejike/opentools/internal/eventbus"
 	"github.com/xuejike/opentools/internal/plugin/host"
 	"github.com/xuejike/opentools/internal/plugin/host/clipapi"
+	"github.com/xuejike/opentools/internal/plugin/host/devapi"
 	"github.com/xuejike/opentools/internal/plugin/host/hostapi"
 	"github.com/xuejike/opentools/internal/plugin/permission"
 	"github.com/xuejike/opentools/internal/pluginfunc"
@@ -24,6 +25,7 @@ import (
 	"github.com/xuejike/opentools/internal/pluginregistry"
 	"github.com/xuejike/opentools/internal/pluginsource"
 	"github.com/xuejike/opentools/internal/remoteui"
+	"github.com/xuejike/opentools/internal/scheduler"
 )
 
 // Options 是运行时的外部依赖。
@@ -42,6 +44,10 @@ type Options struct {
 	PluginManager pluginmanager.PluginManager
 	// Settings 宿主设置存储；非 nil 时开放 host.settings.*（需要 host.settings 特权权限）。
 	Settings hostapi.SettingsStore
+	// EnableScheduler 是否启用定时任务调度器。
+	EnableScheduler bool
+	// DevChannel 开发者通道；非 nil 时开放 host.dev.*（需要 host.dev 特权权限，仅 dev 模式可用）。
+	DevChannel *devapi.DevChannel
 }
 
 // Runtime 是组装好的 wasm 插件运行时。
@@ -52,6 +58,8 @@ type Runtime struct {
 	Hub        *remoteui.Hub
 	Loader     *pluginsource.Loader
 	Funcs      *pluginfunc.Registry // 插件间函数注册表
+	Scheduler  *scheduler.Scheduler // 定时任务调度器（可选）
+	DevChannel *devapi.DevChannel   // 开发者通道（可选，仅 dev 模式）
 
 	plugins []*pluginsource.WasmPlugin
 	api     *host.FullDispatcher
@@ -94,6 +102,13 @@ func New(opts Options) (*Runtime, error) {
 		hostapi.RegisterSettings(disp, opts.Settings)
 	}
 
+	// 开发者通道（可选）
+	var devChannel *devapi.DevChannel
+	if opts.DevChannel != nil {
+		devChannel = opts.DevChannel
+		devapi.Register(disp, devChannel)
+	}
+
 	hub := remoteui.NewHub()
 	h.SetDispatcher(disp)
 	h.SetSink(hub)
@@ -101,7 +116,58 @@ func New(opts Options) (*Runtime, error) {
 	// 插件间函数注册表
 	funcRegistry := pluginfunc.NewRegistry()
 
-	r := &Runtime{Host: h, Perms: perms, Dispatcher: disp, Hub: hub, Loader: pluginsource.NewLoader(h, perms), Funcs: funcRegistry, api: full}
+	r := &Runtime{Host: h, Perms: perms, Dispatcher: disp, Hub: hub, Loader: pluginsource.NewLoader(h, perms), Funcs: funcRegistry, DevChannel: devChannel, Scheduler: nil, api: full}
+
+	// 定时任务调度器（可选）
+	if opts.EnableScheduler {
+		schedulerDir := filepath.Join(opts.DataDir, "scheduler")
+		store, err := scheduler.NewSQLiteStore(schedulerDir)
+		if err != nil {
+			logx.Errorf("创建调度器存储失败: %v", err)
+		} else {
+			// 创建投递函数：把事件投递给插件
+			dispatch := func(ctx context.Context, owner string, event any) error {
+				// 查找插件适配器
+				for _, p := range r.plugins {
+					if p.Manifest().ID == owner {
+						// 投递事件（自动拉起实例）
+						p.HandleEvent(&eventbus.Event{
+							Name:    "timer",
+							Source:  "system",
+							Payload: event,
+						})
+						return nil
+					}
+				}
+				return fmt.Errorf("plugin not found: %s", owner)
+			}
+
+			// 创建事件发布函数
+			var publish scheduler.EventPublisher
+			if opts.Bus != nil {
+				publish = func(eventName string, payload any) {
+					opts.Bus.PublishSystemEvent(eventName, payload)
+				}
+			}
+
+			sched, err := scheduler.New(scheduler.Config{
+				Store:    store,
+				Dispatch: dispatch,
+				Publish:  publish,
+			})
+			if err != nil {
+				logx.Errorf("创建调度器失败: %v", err)
+				store.Close()
+			} else {
+				r.Scheduler = sched
+				// 注册 timer.* 方法（普通权限）
+				hostapi.RegisterTimer(disp, sched)
+				// 注册 host.timer.* 方法（特权）
+				hostapi.RegisterHostTimer(disp, sched)
+				logx.Infof("定时任务调度器已启用")
+			}
+		}
+	}
 
 	// net.fetch 的可访问域名取自已授予的 net:<host> 权限：撤销权限立即生效
 	full.SetNetDomainResolver(func(pluginID string) []string {
@@ -178,6 +244,12 @@ func (r *Runtime) Warmup(ctx context.Context) {
 // Close 释放运行时。
 func (r *Runtime) Close(ctx context.Context) error {
 	err := r.Host.Close(ctx)
+	// 关闭调度器
+	if r.Scheduler != nil {
+		if e := r.Scheduler.Close(); err == nil {
+			err = e
+		}
+	}
 	// 关闭各插件的 SQLite 连接，否则 Windows 下数据文件无法被删除
 	if r.api != nil {
 		if e := r.api.Close(); err == nil {

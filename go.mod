@@ -41,7 +41,7 @@ replace github.com/xuejike/opentools/plugins/settings => ./plugins/settings
 
 replace github.com/xuejike/opentools/plugins/calcpad => ./plugins/calcpad
 
-replace github.com/xuejike/opentools/plugins/devconsole => ./plugins/devconsole
+replace github.com/xuejike/opentools/plugins/dev/devconsole => ./plugins/dev/devconsole
 
 replace github.com/xuejike/opentools/plugins/devhost => ./plugins/devhost
 
@@ -56,3 +56,5 @@ replace github.com/xuejike/opentools/plugins/ottest => ./plugins/ottest
 replace github.com/xuejike/opentools/plugins/pluginui => ./plugins/pluginui
 
 replace github.com/xuejike/opentools/plugins/uitest => ./plugins/uitest
+
+replace github.com/xuejike/opentools/plugins/scheduler => ./plugins/scheduler
