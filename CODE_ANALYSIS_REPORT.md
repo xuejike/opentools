@@ -113,7 +113,7 @@ internal/shell ──────────── Launcher（主控制器，~1
 
 | # | 问题 | 位置 | 说明 | 状态 |
 |---|---|---|---|---|
-| A1 | **Launcher 上帝对象** | `shell/launcher.go`（~1250 行、45+ 字段） | 集托盘、快捷键、窗口尺寸管理、搜索调度、图标缓存、插件生命周期、DSL 文档管理、插件列表模式于一身。字段注释被迫划分为 8 个「状态组」，正是职责过多的信号。 | 待拆分 |
+| A1 | **Launcher 上帝对象** | `shell/launcher.go`（~1250 行、45+ 字段） | 集托盘、快捷键、窗口尺寸管理、搜索调度、图标缓存、插件生命周期、DSL 文档管理、插件列表模式于一身。字段注释被迫划分为 8 个「状态组」，正是职责过多的信号。 | 🔄 进行中（IconService 已拆分，-226 行） |
 | A2 | **与架构文档背离** | `docs/02-architecture.md:47` 承诺「shell/ 层只做薄封装，业务逻辑不依赖 MyGo 类型」 | 实际 launcher.go 深度绑定 mygo/mygo-dsl，且承载大量业务逻辑（插件打开策略、列表模式、图标策略）。文档中的 `sync/`、`plugin/api` 等模块布局也已过时（实际为 pluginruntime/pluginsource/hostapi 等）。README 的项目结构同样停留在 M1。 | ✅ 已更新文档 |
 | A3 | **pluginManager ↔ Launcher 双向耦合** | `plugin_manager.go:16-31`、`wasm_plugins.go:42` | pluginManager 持有整个 `*Launcher`，又被注入回 runtime 作为 PluginManager 接口实现，形成环。manager 实际只需要 db + rt.Loader 两个窄依赖，应改为接口注入，避免「管理器能摸到启动器一切状态」。 | ✅ 已解耦（pluginManagerDeps 接口） |
 | A4 | **全局单例注册表无同步** | `pluginregistry/registry.go:41-71` | `GlobalRegistry` 无锁，`Register` 直接 append，`List` 返回内部切片（调用方可改底层数组）。当前仅启动期单线程登记所以未爆雷，但 `builtin.Get/List` 会被搜索 goroutine、菜单 goroutine 并发调用，契约上不安全。 | ✅ 已修复（添加 RWMutex + List 返回副本） |

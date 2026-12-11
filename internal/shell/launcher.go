@@ -89,20 +89,15 @@ type Launcher struct {
 	shortcut string
 
 	// 状态（指针直连 ViewModel）
-	query       string
-	results     []index.SearchResult
-	chosen      int
-	loading     bool
-	input       ui.Handle
-	list        ui.ListState
-	icons       map[string]*ui.Bitmap
-	iconHandles map[string]string // 图标 handle 名字映射
+	query   string
+	results []index.SearchResult
+	chosen  int
+	loading bool
+	input   ui.Handle
+	list    ui.ListState
 
-	// 异步图标加载（仅 UI 线程访问 icons/iconHandles/iconPending/iconGen）
-	iconReq     chan iconRequest // 图标加载请求队列
-	iconPending map[string]bool  // 正在加载中的路径，避免重复请求
-	iconGen     uint64           // 窗口重建代号，丢弃过期的异步结果
-	iconCache   *iconCache       // 图标文件缓存（磁盘持久化，避免每次启动都 COM 提取）
+	// 图标服务（异步加载、缓存、注册）
+	iconSvc *IconService
 
 	// 异步搜索状态
 	searchMu    sync.Mutex
@@ -125,20 +120,13 @@ func NewLauncher(db *store.DB) *Launcher {
 	}
 
 	l := &Launcher{
-		db:          db,
-		engine:      engine,
-		indexer:     indexer,
-		icons:       make(map[string]*ui.Bitmap),
-		iconHandles: make(map[string]string),
-		iconReq:     make(chan iconRequest, 256),
-		iconPending: make(map[string]bool),
-		iconCache:   ic,
+		db:      db,
+		engine:  engine,
+		indexer: indexer,
+		iconSvc: newIconService(ic),
 	}
 	// 初始化插件管理服务（传入 l，Launcher 实现 pluginManagerDeps 接口）
 	l.pluginMgr = newPluginManager(l)
-	// 启动单个图标加载 worker：串行提取避免并发 COM 调用冲击 Shell，
-	// 同时在后台完成，不阻塞 UI 线程。
-	go l.iconWorker()
 	return l
 }
 
@@ -202,7 +190,7 @@ func (l *Launcher) Ready() {
 
 // preloadIcons 预加载所有应用图标到缓存。
 // 只在第一次调用时执行，避免重复预加载。
-// 注意：本函数需在 UI 线程调用（访问 dm 和 iconsLoaded）。
+// 注意：本函数需在 UI 线程调用（访问 iconsLoaded）。
 func (l *Launcher) preloadIcons() {
 	// 检查是否已预加载过
 	if l.iconsLoaded {
@@ -211,40 +199,13 @@ func (l *Launcher) preloadIcons() {
 	l.iconsLoaded = true
 
 	apps := l.indexer.Apps()
-	scale := l.dm.CurrentScale()
-	if scale < 1.0 {
-		scale = 1.0
-	}
-	size := int(iconSize * scale)
-
-	logx.Infof("预加载 %d 个应用图标...", len(apps))
-
-	for _, app := range apps {
-		if app.Path == "" {
-			continue
-		}
-		// 只投递请求，不直接访问 icons/iconPending（UI 线程状态由 iconWorker 的 RunOnMain 管理）
-		req := iconRequest{
-			path: app.Path,
-			size: size,
-			gen:  l.iconGen,
-		}
-		select {
-		case l.iconReq <- req:
-			// 已入队
-		default:
-			// 队列满，丢弃（下一帧渲染会重试）
-		}
-	}
+	l.iconSvc.preload(apps)
 }
 
 // createPanel 在指定屏幕创建面板（由 DisplayManager 调用）。
 func (l *Launcher) createPanel(d mygo.Display) *mygo.Window {
 	// 跨缩放屏重建时清除图标缓存并作废在途的异步加载
-	l.icons = make(map[string]*ui.Bitmap)
-	l.iconHandles = make(map[string]string)
-	l.iconPending = make(map[string]bool)
-	l.iconGen++
+	l.iconSvc.reset()
 
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title:         "openTools",
@@ -582,6 +543,9 @@ func (l *Launcher) initUI() error {
 	l.host.Icon("search", searchIcon)
 	registerBuiltinIcons(l.host)
 
+	// 设置图标服务的依赖（DisplayManager 和 Host）
+	l.iconSvc.setDeps(l.dm, l.host)
+
 	// 加载 DSL 文档
 	doc, err := dsl.Load(uiFS, []string{"ui/panel.mgv", "ui/plugin-list.mgv"},
 		dsl.WithHost(l.host),
@@ -688,12 +652,12 @@ func (l *Launcher) iconHandle(i int) string {
 		return ""
 	}
 	path := l.results[i].App.Path
-	if h, ok := l.iconHandles[path]; ok {
+	if h := l.iconSvc.handle(path); h != "" {
 		return h
 	}
 	// 懒加载图标
-	l.ensureIcon(path)
-	return l.iconHandles[path]
+	l.iconSvc.ensure(path)
+	return l.iconSvc.handle(path)
 }
 
 func (l *Launcher) resultCount() int {
@@ -1117,89 +1081,6 @@ func (l *Launcher) scheduleSearch(query string) {
 		})
 	})
 	l.searchMu.Unlock()
-}
-
-// ensureIcon 按需触发图标异步加载。
-// 渲染期调用：不阻塞 UI 线程，图标就绪后由 worker 提交到主线程注册并请求重绘。
-func (l *Launcher) ensureIcon(path string) {
-	if _, ok := l.icons[path]; ok {
-		return
-	}
-	if l.iconPending[path] {
-		return // 已在加载队列中，避免重复请求
-	}
-	l.iconPending[path] = true
-
-	scale := l.dm.CurrentScale()
-	if scale < 1.0 {
-		scale = 1.0
-	}
-	req := iconRequest{
-		path: path,
-		size: int(iconSize * scale),
-		gen:  l.iconGen,
-	}
-	select {
-	case l.iconReq <- req:
-		// 已入队
-	default:
-		// 队列满：丢弃本次请求，下一帧渲染会重试
-		delete(l.iconPending, path)
-	}
-}
-
-// iconRequest 是图标加载 worker 的任务。
-type iconRequest struct {
-	path string
-	size int
-	gen  uint64 // 提交时的窗口代号，过期则丢弃结果
-}
-
-// iconWorker 串行提取图标（避免并发 COM 调用冲击 Shell），
-// 完成后提交到主线程注册位图并请求重绘。
-// 优先从文件缓存读取，未命中时才调用 COM 提取并写入缓存。
-func (l *Launcher) iconWorker() {
-	initCOM()
-	defer uninitCOM()
-	for req := range l.iconReq {
-		var bitmap *ui.Bitmap
-		var rawData []byte
-
-		// 1. 先查文件缓存（磁盘持久化，避免每次启动都 COM 提取）
-		if data := l.iconCache.get(req.path, req.size); data != nil {
-			rawData = data
-		} else {
-			// 2. 缓存未命中，COM 提取
-			if data, err := mygo.Shell.FileIcon(req.path, req.size); err == nil {
-				rawData = data
-				// 3. 写入文件缓存
-				l.iconCache.put(req.path, req.size, data)
-			}
-		}
-
-		if rawData != nil {
-			bitmap, _ = ui.DecodeBitmap(rawData)
-		}
-
-		// 提交到主线程：检查窗口代号，过期则丢弃（窗口已重建，缓存已清空）
-		mygo.RunOnMain(func() {
-			if req.gen != l.iconGen {
-				return
-			}
-			delete(l.iconPending, req.path)
-			l.icons[req.path] = bitmap
-			if bitmap != nil {
-				handle := iconHandleName(req.path)
-				l.iconHandles[req.path] = handle
-				if l.host != nil {
-					l.host.Image(handle, bitmap)
-				}
-			}
-			if w := l.dm.CurrentWindow(); w != nil {
-				w.Invalidate()
-			}
-		})
-	}
 }
 
 // iconHandleName 根据路径生成稳定的 handle 名字。

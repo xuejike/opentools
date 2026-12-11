@@ -72,6 +72,92 @@ my-plugin/
 
 插件没有 `main` 循环，只响应宿主投递的事件（[04](04-wasm-abi.md)）：`enter`、`search`、`action`、`change`、宿主事件、`exit`。每个处理函数应在毫秒级返回；耗时操作用异步宿主调用。
 
+### 5.1.1 生命周期回调
+
+插件可以声明并实现生命周期回调，在关键阶段执行初始化和清理操作。详见 [03 插件模型](03-plugin-model.md#生命周期事件) 和 [插件间函数与生命周期](plugin-func.md#插件生命周期)。
+
+**清单声明**（`plugin.json`）：
+
+```json
+{
+  "lifecycle": {
+    "hooks": ["app.start", "app.stop", "init", "ready", "suspend", "resume", "destroy"]
+  }
+}
+```
+
+**实现示例**：
+
+```go
+func init() {
+    app = wasmrt.NewApp()
+    wasmrt.RegisterLifecycle(&LifecycleHandler{})
+}
+
+type LifecycleHandler struct{}
+
+// 应用级事件：应用启动时调用（所有插件已初始化）
+func (h *LifecycleHandler) OnAppStart() int {
+    wasmrt.Log(1, "应用启动，执行全局初始化")
+    return 0
+}
+
+// 应用级事件：应用关闭时调用（所有插件即将销毁）
+func (h *LifecycleHandler) OnAppStop() int {
+    wasmrt.Log(1, "应用关闭，执行全局清理")
+    return 0
+}
+
+// 实例创建后调用
+func (h *LifecycleHandler) OnInit() int {
+    // 初始化资源
+    return 0
+}
+
+// 空闲挂起前调用，保存状态
+func (h *LifecycleHandler) OnSuspend() int {
+    wasmrt.Call("db.kv.set", map[string]interface{}{
+        "key": "state", "value": myState,
+    }, nil)
+    return 0
+}
+
+// 从挂起恢复时调用，恢复状态
+func (h *LifecycleHandler) OnResume() int {
+    var result struct {
+        Value json.RawMessage `json:"value"`
+    }
+    wasmrt.Call("db.kv.get", map[string]string{"key": "state"}, &result)
+    json.Unmarshal(result.Value, &myState)
+    return 0
+}
+
+// 销毁前调用，清理资源
+func (h *LifecycleHandler) OnDestroy() int {
+    myState = nil
+    return 0
+}
+```
+
+**生命周期事件一览**：
+
+| 类别 | 事件 | 触发时机 | 典型用途 |
+|------|------|----------|----------|
+| 应用级 | `app.start` | 应用启动，所有插件初始化后 | 全局初始化 |
+| 应用级 | `app.stop` | 应用关闭，所有插件销毁前 | 全局清理 |
+| 实例级 | `init` | 实例创建后 | 初始化资源 |
+| 实例级 | `ready` | 初始化完成 | 准备接收请求 |
+| 实例级 | `activate` | 功能激活前 | 准备用户交互 |
+| 实例级 | `deactivate` | 功能停用后 | 清理交互状态 |
+| 实例级 | `suspend` | 空闲挂起前 | 保存状态 |
+| 实例级 | `resume` | 从挂起恢复 | 恢复状态 |
+| 实例级 | `destroy` | 销毁前 | 释放资源 |
+
+**注意事项**：
+- 只声明需要的事件，未声明的事件不会被调用
+- 所有生命周期函数返回 0 表示成功，非 0 为错误码
+- `suspend` 时保存状态，`resume` 时恢复，确保插件在空闲回收后能恢复工作状态
+
 ### 5.2 `list` 模式示例（Go SDK 草案）
 
 关键字 `weather` 触发，输入城市名返回结果列表。
@@ -197,6 +283,30 @@ ot.OnEvent("clipboard.change", func(ev ot.ClipboardChange) error {
 | 用户设置 | `ot.db` 的 `kv` 表 | 默认值在 `logic` 里集中定义 |
 
 实例会在空闲 30 秒后被回收（非后台插件），所以**不要依赖内存变量跨会话存活**。
+
+**状态保存与恢复**：如果插件需要在空闲回收后恢复工作状态，可以使用生命周期回调：
+
+```go
+// 在 suspend 回调中保存状态
+func (h *LifecycleHandler) OnSuspend() int {
+    wasmrt.Call("db.kv.set", map[string]interface{}{
+        "key": "work-state", "value": currentWork,
+    }, nil)
+    return 0
+}
+
+// 在 resume 回调中恢复状态
+func (h *LifecycleHandler) OnResume() int {
+    var result struct {
+        Value json.RawMessage `json:"value"`
+    }
+    wasmrt.Call("db.kv.get", map[string]string{"key": "work-state"}, &result)
+    json.Unmarshal(result.Value, &currentWork)
+    return 0
+}
+```
+
+详见 [生命周期事件](03-plugin-model.md#生命周期事件)。
 
 ## 7. 校验（`otp check`）
 
