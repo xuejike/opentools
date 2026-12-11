@@ -39,7 +39,7 @@ type PluginListVM struct {
 	filteredCacheWithIndex []FilteredItem
 	cacheQuery             string
 	cacheItemsID           int // items 变化时递增
-	itemsID       int
+	itemsID                int
 }
 
 // NewPluginListVM 创建插件列表 ViewModel。

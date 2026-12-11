@@ -42,6 +42,7 @@
 > - ✅ 插件 UI 尺寸可配置（A6）：manifest.UI 添加 Width/Height 字段，插件可声明自己的尺寸
 > - ✅ 统一过滤逻辑（A8）：launcher 使用 VM 的过滤结果，保证搜索结果与渲染一致
 > - ✅ pluginManager 接口注入（A3）：通过 pluginManagerDeps 接口解耦，避免双向依赖
+> - ✅ 迁移提交（L20）：349 files changed, 18401 insertions(+), 10731 deletions(-)
 
 ---
 
@@ -315,8 +316,8 @@ internal/shell ──────────── Launcher（主控制器，~1
 5. ~~统一 DB/内存搜索语义，明确「无结果」UX（L6/L7）~~ ✅
 6. ~~openingFeature 参数化（L9）；Ready 前回调防御（L10）；TemplateFiles comma-ok（L12）~~ ✅
 7. ~~PluginListVM 过滤缓存 + 接入主题色（L13）；IsEnabled 内存缓存（§5）~~ ✅
-8. ~~全仓 gofmt + `.gitattributes` 统一 LF + CI 格式门禁；清理 §3.4 死代码~~ ✅ 格式化已完成，死代码已清理
-9. 提交/拆分当前迁移改动，结束半迁移状态（L20）→ 待处理
+8. ~~全仓 gofmt + `.gitattributes` 统一 LF + CI 格式门禁；清理 §3.4 死代码~~ ✅
+9. ~~提交/拆分当前迁移改动，结束半迁移状态（L20）~~ ✅
 
 **P2（架构演进）** ✅ 大部分完成
 10. 拆分 Launcher：窗口管理（尺寸/跨屏）、图标服务、搜索控制器、插件视图控制器各自成组件，Launcher 退化为装配器（A1/A2）→ 待拆分
