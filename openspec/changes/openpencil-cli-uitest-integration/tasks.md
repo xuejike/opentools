@@ -48,5 +48,5 @@
 - [x] 7.1 更新 `scripts/visual-test.bat` 和 `scripts/visual-test.sh`
 - [x] 7.2 更新 `internal/uitest/README.md`
 - [x] 7.3 创建 OpenSpec 提案文档
-- [ ] 7.4 在 CI 中集成设计规范检查（待实现）
-- [ ] 7.5 编写使用示例和最佳实践（待实现）
+- [ ] 7.4 在 CI 中集成设计规范检查（GitHub Actions 待配置）
+- [ ] 7.5 编写使用示例和最佳实践（文档待补充）
