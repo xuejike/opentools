@@ -1,8 +1,8 @@
 ## 1. 数据通道
 
-- [ ] 1.1 分发器 DevHook：correlationID/origin、调用/事件/state_set/日志/内存记录 → RingBuffer；仅 dev 模式注册
-- [ ] 1.2 `host.dev.*` 方法表（12 个）+ 权限表登记（高风险特权）+ dev 门控 + OriginDev 校验
-- [ ] 1.3 命名管道 IPC + `otp emit` 真实实现（与 docs/11 §4.1 语法对齐）；`host.dev.emit` 与 IPC 同一入口
+- [x] 1.1 分发器 DevHook：correlationID/origin、调用/事件/state_set/日志/内存记录 → RingBuffer；仅 dev 模式注册
+- [x] 1.2 `host.dev.*` 方法表（12 个）+ 权限表登记（高风险特权）+ dev 门控 + OriginDev 校验
+- [x] 1.3 命名管道 IPC + `otp emit` 真实实现（与 docs/11 §4.1 语法对齐）；`host.dev.emit` 与 IPC 同一入口
 - [ ] 1.4 devhost 接入 shell：热重载耗时/内存上报、「设置 → 开发者」开关、dev 插件注册表
 
 ## 2. 插件化
