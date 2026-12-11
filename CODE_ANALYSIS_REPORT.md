@@ -324,7 +324,7 @@ internal/shell ──────────── Launcher（主控制器，~1
 11. ~~pluginManager 改窄接口注入，解除与 Launcher 的环（A3）~~ ✅ 已解耦；~~GlobalRegistry 加锁或改为启动期冻结（A4）~~ ✅ 已加锁
 12. ~~插件图标/颜色/尺寸迁入 manifest，删除宿主硬编码 map（A6/A7）~~ ✅ 全部完成
 13. ~~更新 docs/02-architecture.md 与 README 至迁移后真实结构（A2）~~ ✅ 已更新
-14. ~~为 shell/vm/eventbus 补测试，CI 增加 `-race`（§7）~~ → eventbus 已补测试，shell/vm 待补充
+14. ~~为 shell/vm/eventbus 补测试，CI 增加 `-race`（§7）~~ ✅ shell 已补测试（SearchController 10 个 + IconService 5 个），eventbus 已补测试，vm 待补充
 
 ---
 
