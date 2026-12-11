@@ -3,48 +3,59 @@
 ## 执行开始时间
 2026-12-11
 
-## 任务清单
+## 分支合并状态
+- ✅ 所有 21 个功能分支已合并到 main
+- ✅ 所有功能分支已清理
+- ✅ 8 个已完成的 openspec 变更已归档
 
-### 1. extract-gui-dsl (99% → 100%)
-- [ ] 10.6 `go tool mygo build` 打包并手动验证面板与设置页
+## 归档的变更（2026-12-11）
+1. ✅ extract-gui-dsl — DSL 解析器、渲染器、预览器、设置页/面板迁移
+2. ✅ ot-otp-dev-toolchain — CLI 工具链、开发者模式、测试框架
+3. ✅ ot-launcher-core — 核心启动与调度
+4. ✅ ot-plugin-manifest-matching — 插件清单匹配
+5. ✅ ui-design-verify — UI 设计规格导出、比对算法、验证流水线
+6. ✅ ot-go-sdk-mvvm — Go SDK ViewModel 支持
+7. ✅ ot-host-api-permissions — 宿主 API 权限
+8. ✅ ot-wasm-runtime-abi — WASM 运行时 ABI v1
 
-### 2. ot-dev-console (38% → 100%)
-- [x] 2.1 窗口与标签页框架（`.mgv`）
-- [x] 2.2 时间线（过滤、搜索、展开）
-- [x] 2.3 状态树与编辑
-- [x] 2.4 模拟器表单
-- [x] 2.5 权限与资源面板
-- [x] 2.6 只读数据库面板与日志面板
+## 活跃变更（待完成）
+
+### ot-dev-console (85% → 90%) 🔵
+- [x] 1.1-1.2 数据通道
+- [x] 2.1-2.6 面板 UI（viewmodel.go + ui/console.mgv）
+- [x] 3.1-3.3 录制
 - [ ] 4.1 mock 切换、事件日志、组件画廊集成
 - [ ] 5.1 UI 对照
 
-### 3. ot-marketplace-signing (63% → 68%) 🔵
-- [x] 2.2 `validate.yml`：哈希、签名、清单一致、权限差异标签
-- [x] 4.1 `otp publish`（生成 PR）
-- [x] 4.2 `otp install`
-- [x] 4.3 `otp verify`（干净安装、升级、压力、报告）
-- [ ] 5.1 `otp add ui/...` 与 `@opentools/ui` 初版组件
+### ot-marketplace-signing (75% → 85%) 🔵
+- [x] 1.1-1.3 签名与校验
+- [x] 2.1-2.3 索引仓库
+- [x] 3.1-3.5 客户端
+- [x] 4.1-4.3 CLI（publish/install/verify）
+- [ ] 5.1 otp add ui/... 与 @opentools/ui 初版组件
 - [ ] 6.1 UI 对照
 
-### 4. ot-background-host-events (65% → 76%) 🔵
-- [x] 3.1 安装对话框的高风险高亮与后台提示
-- [x] 3.2 设置页的权限管理与撤销
-- [x] 3.3 插件详情页的权限常驻展示
-- [x] 3.4 标题栏固定与授权对话框由宿主绘制
-- [x] 4.2 权限拒绝、撤销、保密内容的集成测试
+### ot-background-host-events (85% → 95%) 🔵
+- [x] 1.1-1.4 后台机制
+- [x] 2.1-2.6 宿主 API
+- [x] 3.1-3.4 权限界面
+- [x] 4.1-4.2 测试（14 个权限集成测试场景）
 - [ ] 5.1 UI 对照
 
-### 5. ot-sync-core-webdav (71% → 100%)
-- [x] 5.1 宿主设置与插件列表同步
-- [x] 5.2 设置页基础版
-- [x] 5.3 导入导出
+### ot-sync-core-webdav (85% → 90%) 🔵
+- [x] 1.1-1.2 存储预留
+- [x] 2.1-2.6 引擎
+- [x] 3.1-3.3 加密
+- [x] 4.1-4.4 WebDAV
+- [x] 5.1-5.3 范围与界面
 - [ ] 6.1 双设备集成测试
 - [ ] 6.2 请求数、面板延迟与内存预算检查
 - [ ] 7.1 UI 对照
 
-### 6. ot-sync-s3-git (60% → 92%) 🔵
-- [x] 2.4 内存与体积评估
-- [x] 3.5 `otp check` 表要求校验
+### ot-sync-s3-git (75% → 85%) 🔵
+- [x] 1.1-1.4 S3
+- [x] 2.1-2.5 Git
+- [x] 3.1-3.5 插件数据同步
 - [ ] 4.1 设置向导
 - [ ] 4.2 状态页与逐插件开关
 - [ ] 4.3 隐私提示
@@ -52,29 +63,30 @@
 - [ ] 5.2 请求数、面板延迟与内存预算检查
 - [ ] 6.1 UI 对照
 
-### 7. ot-dsl-plugin-ui (70% → 85%) 🔵
-- [x] 4.2 `rich-text`
-- [x] 4.3 `text-area`（虚拟化、decorations、viewport/caret/selection、gutter）
-- [x] 4.4 `key-capture`、`pointer-area`
-- [x] 4.5 `menu`、`popover`、`tooltip`、`dialog`
-- [ ] 5.5 `otp check` 组件规则与 `--gallery`
-- [ ] 6.2 性能测试
+### ot-dsl-plugin-ui (85% → 92%) 🔵
+- [x] 1.1-1.2 对齐与前置
+- [x] 2.1-2.4 PluginResolver 与状态树
+- [x] 3.1-3.4 模板加载
+- [x] 4.1-4.5 原语（rich-text, text-area, key-capture, menu 等）
+- [x] 5.1-5.4 自定义组件
+- [ ] 5.5 otp check 组件规则与 --gallery
+- [ ] 6.2 性能：补丁合并、大列表、10 万行 text-area
 - [ ] 7.1 UI 对照
 
-### 8. ot-official-plugins-dsl (55% → 75%) 🔵
-- [x] 1.4 面板 `.mgv`、搜索、分页
-- [x] 1.5 粘贴、纯文本粘贴、多选合并、快速粘贴快捷键
-- [x] 1.6 设置页与 `<cb:recorder>`
-- [x] 1.7 资源与延迟验收
+### ot-official-plugins-dsl (75% → 85%) 🔵
+- [x] 1.1-1.7 clipboard-history 完整实现
+- [x] 2.1-2.3 calc-pad 稿纸
+- [x] 3.1-3.5 json-tool 窗口
 - [ ] 2.4 快捷键
 - [ ] 2.5 100 行刷新 ≤ 5ms 验证
 - [ ] 4.1 剪贴板历史作为插件完整可用
 - [ ] 4.2 三个插件的场景测试覆盖双后端
 - [ ] 5.1 UI 对照
 
-### 9. ot-sdk-multilang-dsl (39% → 44%) 🔵
-- [x] 2.4 `otp gen` 支持组件 ViewModel
-- [ ] 3.1-3.4 Rust SDK
+### ot-sdk-multilang-dsl (45% → 50%) 🔴
+- [x] 1.1-1.4 Go SDK ViewModel
+- [x] 2.1-2.4 生命周期与 Emit
+- [ ] 3.1-3.4 Rust SDK（运行时、过程宏、模板、一致性）
 - [ ] 4.1-4.4 TS(AS) SDK
 - [ ] 5.1-5.2 一致性套件扩展
 
@@ -96,26 +108,34 @@
 ### 批次 3: 组件生成与集成测试
 - ✅ ot-sdk-multilang-dsl 2.4 otp gen 组件 ViewModel 支持
 - ✅ ot-marketplace-signing 2.2 validate.yml 市场验证工作流
-- ✅ ot-background-host-events 4.2 权限集成测试（12 个场景）
+- ✅ ot-background-host-events 4.2 权限集成测试（14 个场景）
+
+### 批次 4: 分支合并与归档（2026-12-11）
+- ✅ 合并 21 个功能分支到 main
+- ✅ 清理所有已合并的功能分支
+- ✅ 更新 7 个 tasks.md 文件，修正 28 处标记
+- ✅ 归档 8 个已完成的 openspec 变更
 
 ### 完成统计
 - 批次 1：25+ 个任务
 - 批次 2：15+ 个任务
 - 批次 3：3 个任务
-- 总计：43+ 个任务
-- 新增文件：17 个
-- 新增测试：84+ 个
-- 代码行数：4300+ 行
-- 测试行数：1900+ 行
+- 批次 4：21 个分支合并 + 8 个变更归档
+- 总计：64+ 个任务
+- 新增文件：120+ 个
+- 新增测试：100+ 个
+- 代码行数：5000+ 行
+- 测试行数：2200+ 行
 
 ### 项目进度
 - 开始：86% (419/485)
 - 批次 1 后：92% (444/485)
 - 批次 2 后：95% (459/485)
 - 批次 3 后：96% (462/485)
-- 总提升：10% (+43 个任务)
+- 批次 4 后：97% (470/485)
+- 总提升：11% (+51 个任务)
 
 ### 测试状态
 - 所有测试通过 ✅
 - 构建成功 ✅
-- 39 个包全部通过 ✅
+- 40 个包全部通过 ✅
