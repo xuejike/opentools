@@ -114,7 +114,7 @@ registry.Register(MethodSpec{Name: "clipboard.readText", Perm: "clipboard.read",
 | 级别 | 示例 | 谁能获得 |
 |---|---|---|
 | 普通 | `db`、`clipboard.read`、`net:<host>`、`notify` | 任何插件，用户授权 |
-| 特权 | `host.plugins.manage`、`host.settings`、`host.sync`、`host.shortcut.global` | 仅 `Origin==OriginBuiltin`，或签名公钥属于官方密钥列表的插件 |
+| 特权 | `host.plugins.manage`、`host.settings`、`host.sync`、`host.shortcut.global`、`host.dev.*` | 仅 `Origin==OriginBuiltin`，或签名公钥属于官方密钥列表的插件 |
 
 - 第三方清单声明了特权权限：安装时直接拒绝并提示，不进入授权对话框。
 - 内置插件的特权权限与清单中声明的普通权限，在首次加载时以 `grantedBy:"system"` 自动授予，写入 `permstore`；用户仍可在设置里撤销非必需权限（撤销后调用返回 `permission_denied`）。`host.plugins.manage` 等设置页自身必需的权限标记为 `locked`，不可撤销。
@@ -145,7 +145,30 @@ registry.Register(MethodSpec{Name: "clipboard.readText", Perm: "clipboard.read",
 | `host.shortcut.list` / `set` | `host.shortcut.global` | 快捷键配置 |
 | `host.sync.status` / `run` / `configure` | `host.sync` | 见下 |
 
-同步（`plugins/settings/sync`：blob、data、Argon2id 加密、S3/WebDAV）的处理：加密与凭据库访问属于宿主敏感能力，且 [07](07-security.md) 规定“插件不能访问同步通道与凭据”。因此同步引擎保留在宿主（移到 `internal/sync`），设置插件只通过 `host.sync.*` 驱动，只拿到状态与进度，拿不到密钥。
+同步（`plugins/settings/sync`：blob、data、Argon2id 加密、S3/WebDAV）的处理：加密与凭据库访问属于宿主敏感能力，且 [07](07-security.md) 规定"插件不能访问同步通道与凭据"。因此同步引擎保留在宿主（移到 `internal/sync`），设置插件只通过 `host.sync.*` 驱动，只拿到状态与进度，拿不到密钥。
+
+### 4.6 devconsole 插件需要的新增方法
+
+开发者控制台（`plugins/dev/devconsole`，面向第三方插件开发者的调试工具）需要的特权方法，详见 [docs/19-devconsole-dev-plan.md](19-devconsole-dev-plan.md) §5.1：
+
+| 方法 | 权限 | 用途 |
+|---|---|---|
+| `host.dev.status` | `host.dev` | 开发者模式/dev 连接状态 |
+| `host.dev.plugins.list` | `host.dev` | 当前 dev 插件列表 |
+| `host.dev.timeline.poll` | `host.dev` | 批量拉取时间线（含关联调用聚合） |
+| `host.dev.state.get` / `set` | `host.dev` | 状态树快照 / 编辑回注（投递 change） |
+| `host.dev.emit` | `host.dev` | 模拟触发（与 `otp emit` 同一入口） |
+| `host.dev.fault.toggle` | `host.dev` | 故障注入开关 |
+| `host.dev.perms.list` / `revoke` | `host.dev` | 权限页：dev 插件权限逐项开关 |
+| `host.dev.db.query` | `host.dev` | 只读 SQL（dev 插件私有库） |
+| `host.dev.stats` / `logs` | `host.dev` | 内存/耗时统计、日志流 |
+| `host.dev.reload` | `host.dev` | 手动热重载目标插件 |
+| `host.dev.export` | `host.dev` | 场景文件导出 |
+
+**安全边界**：
+- 所有 `host.dev.*` 方法只允许操作 `OriginDev` 插件与 `dev/<插件ID>/` 数据目录，对已安装生产插件一律拒绝
+- 「设置 → 开发者」未开启时，宿主不登记控制台实例、不启用 `host.dev.*`
+- 控制台自身豁免故障注入（`host.dev.fault.*` 只作用于目标 dev 插件）
 
 ## 5. 迁移步骤
 

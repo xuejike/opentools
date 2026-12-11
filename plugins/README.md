@@ -11,9 +11,10 @@
 | 插件 | ID | 说明 | 权限 |
 |---|---|---|---|
 | clipboard | `com.opentools.clipboard` | 剪贴板历史，数据存插件私有 KV | `db`、`clipboard.read/write/watch` |
-| settings | `com.opentools.settings` | 设置界面、插件管理、端到端加密同步（见下） | `db`、`host.settings`、`host.plugins.manage`、`host.data.access`、`net:*` |
+| settings | `com.opentools.settings` | 设置界面、插件管理、端到端加密同步（见下） | `db`、`host.settings`、`host.plugins.manage`、`host.data.access`、`net:*`、`timer` |
 | jsontool | `com.opentools.jsontool` | JSON 格式化/压缩/校验/修复/树视图 | `clipboard.write` |
 | calcpad | `com.opentools.calcpad` | 逐行计算稿纸，十进制精确运算 | `db`、`clipboard.write` |
+| scheduler | `com.opentools.scheduler` | 定时任务中心，管理所有插件的定时任务 | `host.timer.manage` |
 
 目录约定：
 
@@ -72,11 +73,18 @@ go build ./cmd/opentools          # 主程序用 go:embed 内嵌上面的产物
 |---|---|---|
 | installer | 宿主 UI | 安装确认与授权对话框。按 [07](../docs/07-security.md)，授权界面必须由宿主绘制，不能由插件提供。 |
 | devhost | 开发者模式宿主 | 运行在宿主进程内，驱动 wasm 实例，本身不是被加载的插件。 |
-| devconsole | 开发者控制台 | 依赖宿主记录的调用时间线与事件，属于宿主调试界面。 |
 | marketplace | 市场客户端 | 同时被 `otp` 命令行使用；其界面部分后续可改为 wasm + `net:<host>` 权限。 |
 | pluginui | 旧版插件界面辅助 | 功能已由 `internal/remoteui`（Resolver + 状态补丁）取代，保留仅为兼容，新代码不要使用。 |
 | ottest | 插件测试框架 | 给插件作者用的宿主模拟。 |
 | uitest | 界面验证工具 | `cmd/uitest` 的实现。 |
+
+## 四、开发者工具插件（`plugins/dev/`）
+
+面向插件开发者的调试与开发工具，以 wasm 插件形式提供（仅 dev 模式登记加载）。详见 [`plugins/dev/README.md`](dev/README.md)。
+
+| 插件 | ID | 说明 | 权限 |
+|---|---|---|---|
+| devconsole | `com.opentools.devconsole` | 开发者控制台：时间线、状态树编辑、模拟触发、故障注入、录制场景 | `host.dev.*`、`db` |
 
 ## 权限速查
 

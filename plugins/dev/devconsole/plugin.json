@@ -1,0 +1,44 @@
+{
+  "id": "com.opentools.devconsole",
+  "name": "开发者控制台",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "plugin.wasm",
+  "memoryMB": 64,
+  "timeoutSec": 10,
+  "features": [
+    {
+      "code": "dev-console",
+      "explain": "打开开发者控制台（仅开发者模式可用）",
+      "cmds": [
+        { "type": "keyword", "match": "开发者控制台", "label": "开发者控制台" },
+        { "type": "keyword", "match": "dev console", "label": "开发者控制台" },
+        { "type": "keyword", "match": "devconsole", "label": "开发者控制台" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/console.mgv"],
+        "view": "dev-console",
+        "state": [
+          "devEnabled", "connectionType", "connected",
+          "plugins", "selectedPluginId",
+          "memUsed", "memTotal", "reloadAgo",
+          "activeTab", "filterText", "activeFilter",
+          "timelineRows", "detailTitle", "detailMeta", "detailJSON", "relatedCalls",
+          "stateTree", "simType", "simFeature", "simText", "simCommand",
+          "quickTriggers", "faults",
+          "recording", "permRows", "resourceRows", "dbTables", "logRows"
+        ],
+        "actions": [
+          "selectPlugin", "switchTab", "setFilter", "selectTimeline",
+          "toggleStateNode", "beginStateEdit", "commitStateEdit",
+          "simTrigger", "fireQuickTrigger", "toggleFault",
+          "startRecording", "stopRecording", "exportScenario",
+          "revokePerm", "reloadPlugin"
+        ]
+      }
+    }
+  ],
+  "permissions": ["db", "host.dev"],
+  "logo": "terminal"
+}
