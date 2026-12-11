@@ -1,96 +1,185 @@
-# 生命周期演示插件
+# 插件功能综合演示
 
-这是一个演示插件生命周期回调的示例插件。
+这是一个综合性的演示插件，展示了 OpenTools 插件系统的所有功能。
 
-## 功能说明
+## 功能列表
 
-该插件实现了完整的生命周期回调接口，展示了插件在不同阶段可以执行的操作：
+### 1. 生命周期事件
+- **应用级事件**: `app.start`、`app.stop`
+- **实例级事件**: `init`、`ready`、`activate`、`deactivate`、`suspend`、`resume`、`destroy`
+- 实时显示所有生命周期事件的触发日志
 
-- **init**: 插件初始化，分配资源
-- **ready**: 插件就绪，可以接收请求
-- **activate**: 功能激活，准备处理用户交互
-- **deactivate**: 功能停用，清理交互状态
-- **suspend**: 插件挂起，保存状态到持久化存储
-- **resume**: 插件恢复，从持久化存储恢复状态
-- **destroy**: 插件销毁，释放所有资源
+### 2. 插件间函数
+- **导出函数**: `add`、`multiply`、`getCounter`、`setCounter`
+- 可以调用其他插件导出的函数
+- 列出所有可用的插件间函数
 
-## 构建插件
+### 3. KV 存储
+- 持久化存储 Todo 列表
+- 持久化存储计数器历史
+- 持久化存储剪贴板历史
+- 支持状态保存和恢复（suspend/resume）
 
-```bash
-cd opentools
-go run ./scripts/buildbuiltin
+### 4. 剪贴板操作
+- 读取剪贴板内容
+- 写入剪贴板内容
+- 监听剪贴板变更事件
+- 剪贴板历史记录
+
+### 5. 状态管理
+- DSL 模板状态绑定
+- v-model 双向绑定
+- 动作（Action）处理
+- 状态持久化
+
+### 6. 搜索功能
+- list 模式搜索
+- 实时过滤结果
+- 关键字匹配
+
+### 7. 事件订阅
+- 订阅 `system.clipboard.change` 事件
+- 发布 `counter.changed`、`todo.changed` 事件
+
+## 使用方法
+
+### 触发插件
+
+在启动器中输入以下关键字：
+- `演示` - 打开主界面
+- `demo` - 打开主界面
+- `插件` - 打开主界面
+- `搜索演示` - 打开搜索模式
+
+### 界面标签
+
+1. **生命周期** - 查看所有生命周期事件的触发日志
+2. **计数器** - 测试计数器功能，查看历史记录
+3. **Todo** - 管理待办事项，支持添加、完成、删除
+4. **剪贴板** - 读写剪贴板，查看历史记录
+5. **插件函数** - 调用其他插件的导出函数
+6. **搜索** - 测试搜索功能
+
+## 插件间函数
+
+本插件导出以下函数供其他插件调用：
+
+| 函数名 | 说明 | 参数 | 返回值 |
+|--------|------|------|--------|
+| `add` | 加法 | `{a: number, b: number}` | `{result: number}` |
+| `multiply` | 乘法 | `{a: number, b: number}` | `{result: number}` |
+| `getCounter` | 获取计数器值 | `{}` | `{value: number}` |
+| `setCounter` | 设置计数器值 | `{value: number}` | `{ok: boolean, value: number}` |
+
+### 调用示例
+
+```go
+// 调用加法函数
+var result struct {
+    Result int `json:"result"`
+}
+err := wasmrt.CallPluginFunc("com.opentools.plugin-demo/add", map[string]int{
+    "a": 10,
+    "b": 20,
+}, &result)
+// result.Result = 30
 ```
 
-## 运行测试
-
-```bash
-cd opentools
-go run test_lifecycle_full.go
-```
-
-测试会验证所有生命周期事件是否被正确触发。
-
-## 代码结构
-
-- `plugin.json`: 插件清单，声明支持的生命周期事件
-- `wasm/main.go`: 插件实现，包含 LifecycleHandler 接口实现
-
-## 关键代码
+## 技术实现
 
 ### 清单声明
 
 ```json
 {
   "lifecycle": {
-    "hooks": ["init", "ready", "activate", "deactivate", "suspend", "resume", "destroy"]
-  }
+    "hooks": ["app.start", "app.stop", "init", "ready", "activate", "deactivate", "suspend", "resume", "destroy"]
+  },
+  "provides": ["add", "multiply", "getCounter", "setCounter"],
+  "permissions": ["db", "clipboard.read", "clipboard.write"],
+  "subscribes": ["system.clipboard.change"],
+  "publishes": ["counter.changed", "todo.changed"],
+  "sync": { "kv": ["todos", "counter-history"] }
 }
 ```
 
-### 实现 LifecycleHandler
+### 生命周期处理器
 
 ```go
 type LifecycleHandler struct{}
 
-func (h *LifecycleHandler) OnInit() int {
-    // 初始化资源
-    return 0
-}
-
-func (h *LifecycleHandler) OnReady() int {
-    // 插件就绪
-    return 0
-}
-
-// ... 其他生命周期方法
+func (h *LifecycleHandler) OnAppStart() int { /* ... */ }
+func (h *LifecycleHandler) OnAppStop() int { /* ... */ }
+func (h *LifecycleHandler) OnInit() int { /* ... */ }
+func (h *LifecycleHandler) OnReady() int { /* ... */ }
+func (h *LifecycleHandler) OnActivate() int { /* ... */ }
+func (h *LifecycleHandler) OnDeactivate() int { /* ... */ }
+func (h *LifecycleHandler) OnSuspend() int { /* 保存状态 */ }
+func (h *LifecycleHandler) OnResume() int { /* 恢复状态 */ }
+func (h *LifecycleHandler) OnDestroy() int { /* 清理资源 */ }
 ```
 
-### 注册处理器
+### 导出函数
 
 ```go
-func init() {
-    app = wasmrt.NewApp()
-    wasmrt.RegisterLifecycle(&LifecycleHandler{})
-}
+wasmrt.RegisterFunc("add", funcAdd)
+wasmrt.RegisterFunc("multiply", funcMultiply)
+wasmrt.RegisterFunc("getCounter", funcGetCounter)
+wasmrt.RegisterFuncWithDesc("setCounter", "设置计数器值", funcSetCounter)
 ```
 
-## 预期输出
+### 状态管理
 
-运行测试后，应该看到类似以下的日志：
+```go
+app.Set("counter", counter)
+app.Set("todos", todos)
+app.OnChange("todoInput", func(v json.RawMessage) error { /* ... */ })
+app.Action("addTodo", func(args []json.RawMessage) error { /* ... */ })
+```
+
+## 构建
+
+```bash
+cd opentools
+go run ./scripts/buildbuiltin
+```
+
+## 测试
+
+```bash
+cd opentools
+go test ./internal/plugin/manifest/... ./internal/pluginfunc/... -v
+```
+
+## 文件结构
 
 ```
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] init - 插件初始化完成
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] ready - 插件已就绪
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] activate - 功能即将激活
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] suspend - 插件即将挂起
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] resume - 插件从挂起恢复
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] deactivate - 功能已停用
-[插件 com.opentools.lifecycle-demo] INFO [生命周期] destroy - 插件即将销毁
+plugins/lifecycle-demo/
+├── plugin.json          # 插件清单
+├── README.md           # 说明文档
+├── wasm/
+│   └── main.go         # 插件实现
+└── templates/
+    └── demo.mgv        # DSL 模板
 ```
+
+## 功能演示流程
+
+1. **启动应用** - 触发 `app.start` 事件
+2. **打开插件** - 触发 `init`、`ready`、`activate`、`enter` 事件
+3. **切换标签** - 测试状态管理和动作处理
+4. **操作计数器** - 测试 KV 存储和状态持久化
+5. **管理 Todo** - 测试数据持久化
+6. **读写剪贴板** - 测试剪贴板操作和事件订阅
+7. **调用插件函数** - 测试插件间函数调用
+8. **关闭插件** - 触发 `exit`、`deactivate` 事件
+9. **空闲挂起** - 触发 `suspend` 事件，保存状态
+10. **恢复使用** - 触发 `resume` 事件，恢复状态
+11. **关闭应用** - 触发 `destroy`、`app.stop` 事件
 
 ## 注意事项
 
-1. 所有生命周期方法返回 0 表示成功，非 0 表示错误
-2. `suspend` 阶段应该保存状态，`resume` 阶段应该恢复状态
-3. `destroy` 阶段应该释放所有资源
-4. 生命周期事件按声明的顺序触发，但实际触发时机由宿主控制
+1. 所有生命周期事件都会被记录并显示在界面上
+2. 数据会自动保存到 KV 存储，重启后恢复
+3. 插件间函数调用需要知道完整的函数名（`pluginID/funcName`）
+4. 剪贴板操作需要 `clipboard.read` 和 `clipboard.write` 权限
+5. 状态会在 `suspend` 时保存，在 `resume` 时恢复

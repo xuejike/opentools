@@ -1,0 +1,193 @@
+<!--
+  综合功能演示界面。
+  演示插件系统的所有功能：生命周期、插件间函数、KV 存储、剪贴板、状态管理等。
+-->
+<template name="demo">
+  <column grow="1">
+    <!-- 标签栏 -->
+    <row padding="8 12" gap="4" :background="theme.surfaceHover">
+      <button :variant="tab == 'lifecycle' ? 'secondary' : 'ghost'" @click="switchTab('lifecycle')">生命周期</button>
+      <button :variant="tab == 'counter' ? 'secondary' : 'ghost'" @click="switchTab('counter')">计数器</button>
+      <button :variant="tab == 'todo' ? 'secondary' : 'ghost'" @click="switchTab('todo')">Todo</button>
+      <button :variant="tab == 'clipboard' ? 'secondary' : 'ghost'" @click="switchTab('clipboard')">剪贴板</button>
+      <button :variant="tab == 'func' ? 'secondary' : 'ghost'" @click="switchTab('func')">插件函数</button>
+      <button :variant="tab == 'search' ? 'secondary' : 'ghost'" @click="switchTab('search')">搜索</button>
+    </row>
+
+    <divider />
+
+    <!-- 生命周期标签 -->
+    <column v-if="tab == 'lifecycle'" grow="1" padding="12" gap="8">
+      <row gap="8" align="center">
+        <text font-size="14" bold>生命周期事件日志</text>
+        <spacer />
+        <text font-size="12" :color="theme.textMuted">共 {{ lifecycleCount }} 条</text>
+        <button variant="outline" @click="clearLifecycleLog">清空</button>
+      </row>
+      <scroll grow="1">
+        <column gap="4">
+          <text v-if="lifecycleCount == 0" font-size="12" :color="theme.textMuted">暂无事件，等待生命周期触发...</text>
+          <row v-for="(e, i) in lifecycleEvents" :key="i" gap="8" padding="8" radius="6" :border="theme.border">
+            <text font-size="11" :color="theme.textMuted">{{ e.time }}</text>
+            <text font-size="12" bold :color="theme.accent">{{ e.event }}</text>
+            <text font-size="12" grow="1">{{ e.message }}</text>
+          </row>
+        </column>
+      </scroll>
+    </column>
+
+    <!-- 计数器标签 -->
+    <column v-if="tab == 'counter'" grow="1" padding="12" gap="12">
+      <text font-size="14" bold>计数器演示</text>
+      <row gap="8" align="center">
+        <button variant="outline" @click="decrementCounter">-</button>
+        <text font-size="24" bold grow="1" align="center">{{ counter }}</text>
+        <button variant="outline" @click="incrementCounter">+</button>
+      </row>
+      <button variant="ghost" @click="resetCounter">重置</button>
+      
+      <divider />
+      
+      <text font-size="13" bold>历史记录</text>
+      <scroll grow="1">
+        <column gap="4">
+          <text v-if="counterHistory.length == 0" font-size="12" :color="theme.textMuted">暂无记录</text>
+          <row v-for="(r, i) in counterHistory" :key="i" gap="8" padding="6" radius="4" :border="theme.border">
+            <text font-size="11" :color="theme.textMuted">{{ r.time }}</text>
+            <text font-size="13" bold :color="theme.accent">{{ r.value }}</text>
+          </row>
+        </column>
+      </scroll>
+    </column>
+
+    <!-- Todo 标签 -->
+    <column v-if="tab == 'todo'" grow="1" padding="12" gap="8">
+      <row gap="8" align="center">
+        <text font-size="14" bold>Todo 列表</text>
+        <spacer />
+        <text font-size="12" :color="theme.textMuted">共 {{ todoCount }} 项</text>
+        <button variant="outline" @click="clearTodos">清空</button>
+      </row>
+      
+      <row gap="8">
+        <text-input v-model="todoInput" placeholder="输入待办事项..." grow="1" @submit="addTodo" />
+        <button @click="addTodo">添加</button>
+      </row>
+      
+      <scroll grow="1">
+        <column gap="4">
+          <text v-if="todoCount == 0" font-size="12" :color="theme.textMuted">暂无待办事项</text>
+          <row v-for="(t, i) in todos" :key="t.id" gap="8" padding="10" radius="6" :border="theme.border" align="center">
+            <checkbox :checked="t.done" @change="toggleTodo(t.id)" />
+            <column grow="1" gap="2" @click="toggleTodo(t.id)">
+              <text font-size="13" :strikethrough="t.done" :color="t.done ? theme.textMuted : theme.text">{{ t.text }}</text>
+              <text font-size="10" :color="theme.textMuted">{{ t.createdAt }}</text>
+            </column>
+            <button variant="ghost" @click="deleteTodo(t.id)">
+              <text color="#ef4444">✕</text>
+            </button>
+          </row>
+        </column>
+      </scroll>
+    </column>
+
+    <!-- 剪贴板标签 -->
+    <column v-if="tab == 'clipboard'" grow="1" padding="12" gap="8">
+      <text font-size="14" bold>剪贴板演示</text>
+      
+      <row gap="8">
+        <button variant="outline" @click="readClipboard">读取</button>
+        <button variant="outline" @click="writeClipboard">写入</button>
+      </row>
+      
+      <text-area v-model="clipboardText" placeholder="在此输入要写入剪贴板的内容..." grow="1" />
+      
+      <divider />
+      
+      <text font-size="13" bold>历史记录</text>
+      <scroll grow="1">
+        <column gap="4">
+          <text v-if="clipboardHistory.length == 0" font-size="12" :color="theme.textMuted">暂无历史记录</text>
+          <row v-for="(c, i) in clipboardHistory" :key="i" gap="8" padding="8" radius="6" :border="theme.border" @click="clipboardText = c.text">
+            <text font-size="11" :color="theme.textMuted">{{ c.time }}</text>
+            <text font-size="12" grow="1">{{ c.text }}</text>
+          </row>
+        </column>
+      </scroll>
+    </column>
+
+    <!-- 插件函数标签 -->
+    <column v-if="tab == 'func'" grow="1" padding="12" gap="8">
+      <text font-size="14" bold>插件间函数调用</text>
+      
+      <row gap="8">
+        <column grow="1" gap="4">
+          <text font-size="12">函数名 (格式: pluginID/funcName)</text>
+          <text-input v-model="funcName" placeholder="如: com.opentools.plugin-demo/add" />
+        </column>
+      </row>
+      
+      <column gap="4">
+        <text font-size="12">参数 (JSON 格式)</text>
+        <text-area v-model="funcArgs" placeholder='{"a": 10, "b": 20}' height="80" />
+      </column>
+      
+      <row gap="8">
+        <button @click="callFunc">调用</button>
+        <button variant="outline" @click="listFuncs">列出所有函数</button>
+      </row>
+      
+      <column v-if="funcResult" gap="4" padding="8" radius="6" :border="theme.border">
+        <text font-size="12" bold>结果:</text>
+        <text font-size="12">{{ funcResult }}</text>
+      </column>
+      
+      <divider />
+      
+      <text font-size="13" bold>可用函数列表</text>
+      <scroll grow="1">
+        <column gap="4">
+          <text v-if="availableFuncs.length == 0" font-size="12" :color="theme.textMuted">点击"列出所有函数"查看</text>
+          <row v-for="(f, i) in availableFuncs" :key="i" gap="8" padding="8" radius="6" :border="theme.border" @click="funcName = f.fullName">
+            <column grow="1" gap="2">
+              <text font-size="12" bold>{{ f.fullName }}</text>
+              <text font-size="11" :color="theme.textMuted">{{ f.description }}</text>
+            </column>
+          </row>
+        </column>
+      </scroll>
+    </column>
+
+    <!-- 搜索标签 -->
+    <column v-if="tab == 'search'" grow="1" padding="12" gap="8">
+      <text font-size="14" bold>搜索演示 (list 模式)</text>
+      
+      <row gap="8">
+        <text-input v-model="searchQuery" placeholder="输入搜索关键词..." grow="1" @submit="search" />
+        <button @click="search">搜索</button>
+        <button variant="outline" @click="clearSearch">清空</button>
+      </row>
+      
+      <scroll grow="1">
+        <column gap="4">
+          <text v-if="searchResults.length == 0" font-size="12" :color="theme.textMuted">输入关键词搜索</text>
+          <row v-for="(r, i) in searchResults" :key="r.id" gap="8" padding="10" radius="6" :border="theme.border">
+            <column grow="1" gap="2">
+              <text font-size="13" bold>{{ r.title }}</text>
+              <text font-size="11" :color="theme.textMuted">{{ r.desc }}</text>
+            </column>
+          </row>
+        </column>
+      </scroll>
+    </column>
+
+    <divider />
+
+    <!-- 状态栏 -->
+    <row padding="8 16" height="30" gap="16" align="center" :background="theme.surface">
+      <text font-size="11" :color="theme.textMuted">插件功能演示 · 当前标签: {{ tab }}</text>
+      <spacer />
+      <text font-size="11" :color="theme.textMuted">生命周期事件: {{ lifecycleCount }}</text>
+    </row>
+  </column>
+</template>

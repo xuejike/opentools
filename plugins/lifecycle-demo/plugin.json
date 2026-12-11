@@ -1,21 +1,63 @@
 {
-  "id": "com.opentools.lifecycle-demo",
-  "name": "生命周期演示",
+  "id": "com.opentools.plugin-demo",
+  "name": "插件功能演示",
   "version": "1.0.0",
   "apiVersion": 1,
   "main": "plugin.wasm",
-  "memoryMB": 16,
+  "memoryMB": 32,
   "features": [
     {
-      "code": "lifecycle-test",
-      "explain": "测试插件生命周期回调",
+      "code": "demo-main",
+      "explain": "综合演示插件的所有功能",
       "cmds": [
-        { "type": "keyword", "match": "生命周期", "label": "生命周期演示" },
-        { "type": "keyword", "match": "lifecycle", "label": "生命周期演示" }
-      ]
+        { "type": "keyword", "match": "演示", "label": "功能演示" },
+        { "type": "keyword", "match": "demo", "label": "功能演示" },
+        { "type": "keyword", "match": "插件", "label": "功能演示" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/demo.mgv"],
+        "view": "demo",
+        "state": [
+          "tab",
+          "lifecycleEvents", "lifecycleCount",
+          "counter", "counterHistory",
+          "todoInput", "todos", "todoCount",
+          "searchQuery", "searchResults",
+          "funcName", "funcArgs", "funcResult", "availableFuncs",
+          "clipboardText", "clipboardHistory",
+          "settings", "theme", "language"
+        ],
+        "actions": [
+          "switchTab",
+          "incrementCounter", "decrementCounter", "resetCounter",
+          "addTodo", "toggleTodo", "deleteTodo", "clearTodos",
+          "search", "clearSearch",
+          "callFunc", "listFuncs",
+          "readClipboard", "writeClipboard",
+          "saveSettings", "resetSettings",
+          "clearLifecycleLog"
+        ]
+      }
+    },
+    {
+      "code": "demo-search",
+      "explain": "搜索模式演示",
+      "cmds": [
+        { "type": "keyword", "match": "搜索演示", "label": "搜索演示" },
+        { "type": "keyword", "match": "search demo", "label": "搜索演示" }
+      ],
+      "ui": {
+        "mode": "list"
+      }
     }
   ],
   "lifecycle": {
     "hooks": ["app.start", "app.stop", "init", "ready", "activate", "deactivate", "suspend", "resume", "destroy"]
-  }
+  },
+  "provides": ["add", "multiply", "getCounter", "setCounter"],
+  "permissions": ["db", "clipboard.read", "clipboard.write"],
+  "subscribes": ["system.clipboard.change"],
+  "publishes": ["counter.changed", "todo.changed"],
+  "sync": { "kv": ["todos", "counter-history"] }
 }
