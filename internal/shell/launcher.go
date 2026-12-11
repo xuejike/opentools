@@ -4,6 +4,7 @@ package shell
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"fmt"
 	"image"
@@ -58,6 +59,9 @@ type Launcher struct {
 
 	// 插件管理服务
 	pluginMgr *pluginManager
+
+	// 搜索控制器（并发执行应用搜索和插件搜索）
+	searchCtrl *SearchController
 
 	// wasm 插件运行时与事件总线（见 wasm_plugins.go）
 	rt  *pluginruntime.Runtime
@@ -120,10 +124,11 @@ func NewLauncher(db *store.DB) *Launcher {
 	}
 
 	l := &Launcher{
-		db:      db,
-		engine:  engine,
-		indexer: indexer,
-		iconSvc: newIconService(ic),
+		db:         db,
+		engine:     engine,
+		indexer:    indexer,
+		iconSvc:    newIconService(ic),
+		searchCtrl: NewSearchController(engine),
 	}
 	// 初始化插件管理服务（传入 l，Launcher 实现 pluginManagerDeps 接口）
 	l.pluginMgr = newPluginManager(l)
@@ -1049,8 +1054,9 @@ func (l *Launcher) scheduleSearch(query string) {
 		if l.pluginListMode {
 			items = l.filterPluginItems(query)
 		} else {
-			// 正常模式：搜索应用和插件功能
-			items = l.engine.Match(query)
+			// 正常模式：使用 SearchController 并发搜索
+			ctx := context.Background()
+			items = l.searchCtrl.Search(ctx, query)
 		}
 
 		// 检查是否已被取消
