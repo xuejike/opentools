@@ -399,7 +399,7 @@ func (vm *ViewModel) FaultParamCount() int {
 
 // PluginPermCount 权限数。
 func (vm *ViewModel) PluginPermCount() int {
-	return 0 // 由宿主填充
+	return len(permissions)
 }
 
 // RevokePermission 撤销权限。
@@ -439,4 +439,259 @@ func (vm *ViewModel) UpdateMemory(used, total uint64) {
 // UpdateReloadTime 更新热重载时间。
 func (vm *ViewModel) UpdateReloadTime(t time.Time) {
 	vm.LastReloadTime = t.Format("15:04")
+}
+
+// --- 日志面板 ---
+
+// LogEntry 日志条目。
+type LogEntry struct {
+	Timestamp time.Time
+	Level     string
+	Message   string
+	Source    string
+}
+
+// logs 日志列表
+var logs []*LogEntry
+
+// LogCount 日志数量。
+func (vm *ViewModel) LogCount() int {
+	return len(logs)
+}
+
+// LogTime 日志时间。
+func (vm *ViewModel) LogTime(i int) string {
+	if i < 0 || i >= len(logs) {
+		return ""
+	}
+	return logs[i].Timestamp.Format("15:04:05.000")
+}
+
+// LogLevel 日志级别。
+func (vm *ViewModel) LogLevel(i int) string {
+	if i < 0 || i >= len(logs) {
+		return ""
+	}
+	return logs[i].Level
+}
+
+// LogLevelVariant 日志级别样式。
+func (vm *ViewModel) LogLevelVariant(i int) string {
+	if i < 0 || i >= len(logs) {
+		return "muted"
+	}
+	switch logs[i].Level {
+	case "error":
+		return "danger"
+	case "warn":
+		return "warning"
+	case "info":
+		return "info"
+	default:
+		return "muted"
+	}
+}
+
+// LogMessage 日志消息。
+func (vm *ViewModel) LogMessage(i int) string {
+	if i < 0 || i >= len(logs) {
+		return ""
+	}
+	return logs[i].Message
+}
+
+// PushLog 推送日志（由宿主调用）。
+func (vm *ViewModel) PushLog(level, message, source string) {
+	entry := &LogEntry{
+		Timestamp: time.Now(),
+		Level:     level,
+		Message:   message,
+		Source:    source,
+	}
+	logs = append(logs, entry)
+	// 限制最大数量
+	if len(logs) > 1000 {
+		logs = logs[len(logs)-1000:]
+	}
+}
+
+// --- 数据库面板 ---
+
+// DatabaseTable 数据库表。
+type DatabaseTable struct {
+	Name    string
+	RowCount int
+}
+
+// tables 数据库表列表
+var tables []*DatabaseTable
+
+// TableCount 表数量。
+func (vm *ViewModel) TableCount() int {
+	return len(tables)
+}
+
+// TableName 表名。
+func (vm *ViewModel) TableName(i int) string {
+	if i < 0 || i >= len(tables) {
+		return ""
+	}
+	return tables[i].Name
+}
+
+// TableRowCount 表行数。
+func (vm *ViewModel) TableRowCount(i int) int {
+	if i < 0 || i >= len(tables) {
+		return 0
+	}
+	return tables[i].RowCount
+}
+
+// SetTables 设置数据库表（由宿主调用）。
+func (vm *ViewModel) SetTables(tbls []*DatabaseTable) {
+	tables = tbls
+}
+
+// --- 资源面板 ---
+
+// ResourceEntry 资源条目。
+type ResourceEntry struct {
+	Type   string // file, network, memory
+	Name   string
+	Size   string
+	Access string
+}
+
+// resources 资源列表
+var resources []*ResourceEntry
+
+// ResourceCount 资源数量。
+func (vm *ViewModel) ResourceCount() int {
+	return len(resources)
+}
+
+// ResourceType 资源类型。
+func (vm *ViewModel) ResourceType(i int) string {
+	if i < 0 || i >= len(resources) {
+		return ""
+	}
+	return resources[i].Type
+}
+
+// ResourceIcon 资源图标。
+func (vm *ViewModel) ResourceIcon(i int) string {
+	if i < 0 || i >= len(resources) {
+		return "file"
+	}
+	switch resources[i].Type {
+	case "file":
+		return "file"
+	case "network":
+		return "globe"
+	case "memory":
+		return "cpu"
+	default:
+		return "file"
+	}
+}
+
+// ResourceName 资源名称。
+func (vm *ViewModel) ResourceName(i int) string {
+	if i < 0 || i >= len(resources) {
+		return ""
+	}
+	return resources[i].Name
+}
+
+// ResourceSize 资源大小。
+func (vm *ViewModel) ResourceSize(i int) string {
+	if i < 0 || i >= len(resources) {
+		return ""
+	}
+	return resources[i].Size
+}
+
+// SetResources 设置资源列表（由宿主调用）。
+func (vm *ViewModel) SetResources(res []*ResourceEntry) {
+	resources = res
+}
+
+// --- 权限面板 ---
+
+// PermissionEntry 权限条目。
+type PermissionEntry struct {
+	Name   string
+	Icon   string
+	Status string // granted, denied, pending
+}
+
+// permissions 权限列表
+var permissions []*PermissionEntry
+
+// PluginPermName 权限名称。
+func (vm *ViewModel) PluginPermName(i int) string {
+	if i < 0 || i >= len(permissions) {
+		return ""
+	}
+	return permissions[i].Name
+}
+
+// PluginPermIcon 权限图标。
+func (vm *ViewModel) PluginPermIcon(i int) string {
+	if i < 0 || i >= len(permissions) {
+		return "shield"
+	}
+	return permissions[i].Icon
+}
+
+// PluginPermStatus 权限状态。
+func (vm *ViewModel) PluginPermStatus(i int) string {
+	if i < 0 || i >= len(permissions) {
+		return "denied"
+	}
+	return permissions[i].Status
+}
+
+// SetPermissions 设置权限列表（由宿主调用）。
+func (vm *ViewModel) SetPermissions(perms []*PermissionEntry) {
+	permissions = perms
+}
+
+// --- 详情面板辅助方法 ---
+
+// CallIcon 关联调用图标。
+func (vm *ViewModel) CallIcon(i int) string {
+	return "arrow-right"
+}
+
+// CallColor 关联调用颜色。
+func (vm *ViewModel) CallColor(i int) string {
+	return "default"
+}
+
+// CallText 关联调用文本。
+func (vm *ViewModel) CallText(i int) string {
+	return ""
+}
+
+// CallDuration 关联调用耗时。
+func (vm *ViewModel) CallDuration(i int) string {
+	return ""
+}
+
+// --- 模拟器辅助方法 ---
+
+// QuickTriggerLabel 快捷触发标签。
+func (vm *ViewModel) QuickTriggerLabel(i int) string {
+	return ""
+}
+
+// FaultParamName 故障参数名。
+func (vm *ViewModel) FaultParamName(i int) string {
+	return ""
+}
+
+// FaultParamValue 故障参数值。
+func (vm *ViewModel) FaultParamValue(i int) string {
+	return ""
 }

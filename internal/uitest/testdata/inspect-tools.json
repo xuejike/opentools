@@ -1,0 +1,1168 @@
+{
+  "version": 1,
+  "views": [
+    {
+      "name": "calcpad",
+      "autoHeight": true,
+      "root": {
+        "tag": "column",
+        "props": {
+          "fill": "parent"
+        },
+        "children": [
+          {
+            "tag": "row",
+            "props": {
+              "align": "center",
+              "gap": "12",
+              "height": "38",
+              "padding": "12 16"
+            },
+            "dynamicProps": {
+              "background": "theme.surface"
+            },
+            "children": [
+              {
+                "tag": "icon",
+                "props": {
+                  "name": "calculator",
+                  "size": "20"
+                },
+                "dynamicProps": {
+                  "color": "theme.accent"
+                },
+                "pos": "sheet.mgv:5:7"
+              },
+              {
+                "tag": "text-input",
+                "props": {
+                  "bare": "true",
+                  "bind": "input",
+                  "font-size": "14",
+                  "grow": "1",
+                  "placeholder": "稿纸名称...",
+                  "v-model": "sheetName"
+                },
+                "events": {
+                  "change": "onNameChange"
+                },
+                "vModels": {
+                  "": "sheetName"
+                },
+                "pos": "sheet.mgv:6:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "Esc 返回",
+                "pos": "sheet.mgv:8:7"
+              }
+            ],
+            "pos": "sheet.mgv:4:5"
+          },
+          {
+            "tag": "divider",
+            "pos": "sheet.mgv:11:5"
+          },
+          {
+            "tag": "row",
+            "props": {
+              "align": "center",
+              "gap": "8",
+              "height": "40",
+              "padding": "8 12"
+            },
+            "dynamicProps": {
+              "background": "theme.surfaceHover"
+            },
+            "children": [
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "newSheet"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "file-plus",
+                      "size": "14"
+                    },
+                    "pos": "sheet.mgv:16:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "新建",
+                    "pos": "sheet.mgv:17:9"
+                  }
+                ],
+                "pos": "sheet.mgv:15:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "saveSheet"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "save",
+                      "size": "14"
+                    },
+                    "pos": "sheet.mgv:20:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "保存",
+                    "pos": "sheet.mgv:21:9"
+                  }
+                ],
+                "pos": "sheet.mgv:19:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "loadSheet"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "folder-open",
+                      "size": "14"
+                    },
+                    "pos": "sheet.mgv:24:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "打开",
+                    "pos": "sheet.mgv:25:9"
+                  }
+                ],
+                "pos": "sheet.mgv:23:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "sheet.mgv:28:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "clearAll"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "trash-2",
+                      "size": "14"
+                    },
+                    "pos": "sheet.mgv:31:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "清空",
+                    "pos": "sheet.mgv:32:9"
+                  }
+                ],
+                "pos": "sheet.mgv:30:7"
+              },
+              {
+                "tag": "spacer",
+                "pos": "sheet.mgv:35:7"
+              },
+              {
+                "tag": "select",
+                "props": {
+                  "v-model": "currentSheet"
+                },
+                "dynamicProps": {
+                  "options": "sheetList"
+                },
+                "events": {
+                  "change": "onSheetChange"
+                },
+                "vModels": {
+                  "": "currentSheet"
+                },
+                "pos": "sheet.mgv:38:7"
+              }
+            ],
+            "pos": "sheet.mgv:14:5"
+          },
+          {
+            "tag": "divider",
+            "pos": "sheet.mgv:41:5"
+          },
+          {
+            "tag": "row",
+            "props": {
+              "grow": "1"
+            },
+            "children": [
+              {
+                "tag": "column",
+                "props": {
+                  "fill": "parent",
+                  "width": "48"
+                },
+                "dynamicProps": {
+                  "background": "theme.surfaceHover"
+                },
+                "children": [
+                  {
+                    "tag": "scroll",
+                    "props": {
+                      "grow": "1",
+                      "scroll-id": "main"
+                    },
+                    "dynamicProps": {
+                      "sync-scroll": "true"
+                    },
+                    "children": [
+                      {
+                        "tag": "column",
+                        "props": {
+                          "padding": "8 0"
+                        },
+                        "children": [
+                          {
+                            "tag": "list",
+                            "dynamicProps": {
+                              "count": "lineCount",
+                              "row-height": "24"
+                            },
+                            "children": [
+                              {
+                                "tag": "item",
+                                "children": [
+                                  {
+                                    "tag": "row",
+                                    "props": {
+                                      "align": "center",
+                                      "height": "24",
+                                      "justify": "end",
+                                      "padding": "0 8"
+                                    },
+                                    "children": [
+                                      {
+                                        "tag": "text",
+                                        "props": {
+                                          "font-family": "monospace",
+                                          "font-size": "11"
+                                        },
+                                        "dynamicProps": {
+                                          "color": "theme.textMuted"
+                                        },
+                                        "text": "{{ lineNumber(i) }}",
+                                        "interpolations": [
+                                          "lineNumber(i)"
+                                        ],
+                                        "pos": "sheet.mgv:52:19"
+                                      }
+                                    ],
+                                    "pos": "sheet.mgv:51:17"
+                                  }
+                                ],
+                                "pos": "sheet.mgv:50:15"
+                              }
+                            ],
+                            "pos": "sheet.mgv:49:13"
+                          }
+                        ],
+                        "pos": "sheet.mgv:48:11"
+                      }
+                    ],
+                    "pos": "sheet.mgv:47:9"
+                  }
+                ],
+                "pos": "sheet.mgv:46:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "sheet.mgv:62:7"
+              },
+              {
+                "tag": "column",
+                "props": {
+                  "fill": "parent",
+                  "width": "50%"
+                },
+                "children": [
+                  {
+                    "tag": "scroll",
+                    "props": {
+                      "grow": "1",
+                      "scroll-id": "main"
+                    },
+                    "children": [
+                      {
+                        "tag": "column",
+                        "props": {
+                          "gap": "0",
+                          "padding": "8 12"
+                        },
+                        "children": [
+                          {
+                            "tag": "list",
+                            "dynamicProps": {
+                              "count": "lineCount",
+                              "row-height": "24"
+                            },
+                            "children": [
+                              {
+                                "tag": "item",
+                                "children": [
+                                  {
+                                    "tag": "row",
+                                    "props": {
+                                      "align": "center",
+                                      "height": "24"
+                                    },
+                                    "children": [
+                                      {
+                                        "tag": "text-input",
+                                        "props": {
+                                          "bare": "true",
+                                          "bind": "input",
+                                          "font-size": "13",
+                                          "grow": "1",
+                                          "monospace": "true"
+                                        },
+                                        "dynamicProps": {
+                                          "class": "lineClass(i)",
+                                          "value": "lineExpr(i)"
+                                        },
+                                        "events": {
+                                          "change": "onLineChange(i, $event)",
+                                          "submit": "onLineSubmit(i)"
+                                        },
+                                        "pos": "sheet.mgv:71:19"
+                                      }
+                                    ],
+                                    "pos": "sheet.mgv:70:17"
+                                  }
+                                ],
+                                "pos": "sheet.mgv:69:15"
+                              }
+                            ],
+                            "pos": "sheet.mgv:68:13"
+                          },
+                          {
+                            "tag": "row",
+                            "props": {
+                              "justify": "center",
+                              "padding": "16",
+                              "v-if": "lineCount === 0"
+                            },
+                            "vIf": "lineCount === 0",
+                            "children": [
+                              {
+                                "tag": "text",
+                                "props": {
+                                  "font-size": "12"
+                                },
+                                "dynamicProps": {
+                                  "color": "theme.textMuted"
+                                },
+                                "text": "输入表达式开始计算，如：1+1, sqrt(2), sin(pi/4)",
+                                "pos": "sheet.mgv:86:15"
+                              }
+                            ],
+                            "pos": "sheet.mgv:85:13"
+                          }
+                        ],
+                        "pos": "sheet.mgv:67:11"
+                      }
+                    ],
+                    "pos": "sheet.mgv:66:9"
+                  }
+                ],
+                "pos": "sheet.mgv:65:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "sheet.mgv:94:7"
+              },
+              {
+                "tag": "column",
+                "props": {
+                  "fill": "parent",
+                  "width": "50%"
+                },
+                "children": [
+                  {
+                    "tag": "scroll",
+                    "props": {
+                      "grow": "1",
+                      "scroll-id": "main"
+                    },
+                    "dynamicProps": {
+                      "sync-scroll": "true"
+                    },
+                    "children": [
+                      {
+                        "tag": "column",
+                        "props": {
+                          "gap": "0",
+                          "padding": "8 12"
+                        },
+                        "children": [
+                          {
+                            "tag": "list",
+                            "dynamicProps": {
+                              "count": "lineCount",
+                              "row-height": "24"
+                            },
+                            "children": [
+                              {
+                                "tag": "item",
+                                "children": [
+                                  {
+                                    "tag": "row",
+                                    "props": {
+                                      "align": "center",
+                                      "height": "24"
+                                    },
+                                    "children": [
+                                      {
+                                        "tag": "text",
+                                        "props": {
+                                          "font-family": "monospace",
+                                          "font-size": "13",
+                                          "grow": "1",
+                                          "v-if": "lineResult(i) !== ''"
+                                        },
+                                        "dynamicProps": {
+                                          "color": "lineError(i) ? '#ef4444' : theme.text"
+                                        },
+                                        "text": "{{ lineError(i) || lineResult(i) }}",
+                                        "interpolations": [
+                                          "lineError(i) || lineResult(i)"
+                                        ],
+                                        "vIf": "lineResult(i) !== ''",
+                                        "pos": "sheet.mgv:104:19"
+                                      },
+                                      {
+                                        "tag": "text",
+                                        "props": {
+                                          "font-size": "10",
+                                          "v-if": "lineVarName(i) !== ''"
+                                        },
+                                        "dynamicProps": {
+                                          "color": "theme.textMuted"
+                                        },
+                                        "text": "→ {{ lineVarName(i) }}",
+                                        "interpolations": [
+                                          "lineVarName(i)"
+                                        ],
+                                        "vIf": "lineVarName(i) !== ''",
+                                        "pos": "sheet.mgv:112:19"
+                                      }
+                                    ],
+                                    "pos": "sheet.mgv:102:17"
+                                  }
+                                ],
+                                "pos": "sheet.mgv:101:15"
+                              }
+                            ],
+                            "pos": "sheet.mgv:100:13"
+                          }
+                        ],
+                        "pos": "sheet.mgv:99:11"
+                      }
+                    ],
+                    "pos": "sheet.mgv:98:9"
+                  }
+                ],
+                "pos": "sheet.mgv:97:7"
+              }
+            ],
+            "pos": "sheet.mgv:44:5"
+          },
+          {
+            "tag": "divider",
+            "pos": "sheet.mgv:125:5"
+          },
+          {
+            "tag": "row",
+            "props": {
+              "align": "center",
+              "gap": "16",
+              "height": "32",
+              "padding": "8 16"
+            },
+            "dynamicProps": {
+              "background": "theme.surface"
+            },
+            "children": [
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "{{ lineCount }} 行",
+                "interpolations": [
+                  "lineCount"
+                ],
+                "pos": "sheet.mgv:129:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "{{ varCount }} 个变量",
+                "interpolations": [
+                  "varCount"
+                ],
+                "pos": "sheet.mgv:132:7"
+              },
+              {
+                "tag": "spacer",
+                "pos": "sheet.mgv:135:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "自动保存 · {{ lastSaveTime() }}",
+                "interpolations": [
+                  "lastSaveTime()"
+                ],
+                "pos": "sheet.mgv:136:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "sheet.mgv:139:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "Tab 下一行 · Shift+Tab 上一行 · Ctrl+Enter 计算全部",
+                "pos": "sheet.mgv:140:7"
+              }
+            ],
+            "pos": "sheet.mgv:128:5"
+          }
+        ],
+        "pos": "sheet.mgv:2:3"
+      }
+    },
+    {
+      "name": "jsontool",
+      "autoHeight": true,
+      "root": {
+        "tag": "column",
+        "props": {
+          "fill": "parent"
+        },
+        "children": [
+          {
+            "tag": "row",
+            "props": {
+              "align": "center",
+              "gap": "12",
+              "height": "38",
+              "padding": "12 16"
+            },
+            "dynamicProps": {
+              "background": "theme.surface"
+            },
+            "children": [
+              {
+                "tag": "icon",
+                "props": {
+                  "name": "braces",
+                  "size": "20"
+                },
+                "dynamicProps": {
+                  "color": "theme.accent"
+                },
+                "pos": "tool.mgv:5:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "14",
+                  "font-weight": "600",
+                  "grow": "1"
+                },
+                "text": "JSON 工具",
+                "pos": "tool.mgv:6:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "Esc 返回",
+                "pos": "tool.mgv:7:7"
+              }
+            ],
+            "pos": "tool.mgv:4:5"
+          },
+          {
+            "tag": "divider",
+            "pos": "tool.mgv:10:5"
+          },
+          {
+            "tag": "row",
+            "props": {
+              "align": "center",
+              "gap": "8",
+              "height": "48",
+              "padding": "8 12"
+            },
+            "dynamicProps": {
+              "background": "theme.surfaceHover"
+            },
+            "children": [
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "format"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "align-left",
+                      "size": "14"
+                    },
+                    "pos": "tool.mgv:16:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "格式化",
+                    "pos": "tool.mgv:17:9"
+                  }
+                ],
+                "pos": "tool.mgv:15:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "minify"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "minimize-2",
+                      "size": "14"
+                    },
+                    "pos": "tool.mgv:20:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "压缩",
+                    "pos": "tool.mgv:21:9"
+                  }
+                ],
+                "pos": "tool.mgv:19:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "validate"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "shield-check",
+                      "size": "14"
+                    },
+                    "pos": "tool.mgv:24:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "校验",
+                    "pos": "tool.mgv:25:9"
+                  }
+                ],
+                "pos": "tool.mgv:23:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "events": {
+                  "click": "sortKeys"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "arrow-up-down",
+                      "size": "14"
+                    },
+                    "pos": "tool.mgv:28:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "排序键",
+                    "pos": "tool.mgv:29:9"
+                  }
+                ],
+                "pos": "tool.mgv:27:7"
+              },
+              {
+                "tag": "button",
+                "props": {
+                  "variant": "ghost"
+                },
+                "dynamicProps": {
+                  "disabled": "!hasError()"
+                },
+                "events": {
+                  "click": "repair"
+                },
+                "children": [
+                  {
+                    "tag": "icon",
+                    "props": {
+                      "name": "wrench",
+                      "size": "14"
+                    },
+                    "pos": "tool.mgv:32:9"
+                  },
+                  {
+                    "tag": "text",
+                    "text": "修复",
+                    "pos": "tool.mgv:33:9"
+                  }
+                ],
+                "pos": "tool.mgv:31:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "tool.mgv:36:7"
+              },
+              {
+                "tag": "tabs",
+                "props": {
+                  "underline": "true",
+                  "v-model": "viewMode"
+                },
+                "vModels": {
+                  "": "viewMode"
+                },
+                "children": [
+                  {
+                    "tag": "tab",
+                    "props": {
+                      "value": "text"
+                    },
+                    "text": "文本",
+                    "pos": "tool.mgv:40:9"
+                  },
+                  {
+                    "tag": "tab",
+                    "props": {
+                      "value": "tree"
+                    },
+                    "text": "树",
+                    "pos": "tool.mgv:41:9"
+                  }
+                ],
+                "pos": "tool.mgv:39:7"
+              },
+              {
+                "tag": "spacer",
+                "pos": "tool.mgv:44:7"
+              },
+              {
+                "tag": "switch",
+                "props": {
+                  "hide-label": "true",
+                  "v-model": "lenientMode"
+                },
+                "text": "宽松模式",
+                "vModels": {
+                  "": "lenientMode"
+                },
+                "pos": "tool.mgv:47:7"
+              }
+            ],
+            "pos": "tool.mgv:13:5"
+          },
+          {
+            "tag": "divider",
+            "pos": "tool.mgv:50:5"
+          },
+          {
+            "tag": "row",
+            "props": {
+              "grow": "1"
+            },
+            "children": [
+              {
+                "tag": "column",
+                "props": {
+                  "fill": "parent",
+                  "width": "50%"
+                },
+                "children": [
+                  {
+                    "tag": "row",
+                    "props": {
+                      "height": "28",
+                      "padding": "8 12"
+                    },
+                    "dynamicProps": {
+                      "background": "theme.surfaceHover"
+                    },
+                    "children": [
+                      {
+                        "tag": "text",
+                        "props": {
+                          "font-size": "11",
+                          "font-weight": "500"
+                        },
+                        "dynamicProps": {
+                          "color": "theme.textMuted"
+                        },
+                        "text": "输入",
+                        "pos": "tool.mgv:57:11"
+                      },
+                      {
+                        "tag": "spacer",
+                        "pos": "tool.mgv:58:11"
+                      },
+                      {
+                        "tag": "text",
+                        "props": {
+                          "font-size": "10"
+                        },
+                        "dynamicProps": {
+                          "color": "theme.textMuted"
+                        },
+                        "text": "{{ inputSize() }} B",
+                        "interpolations": [
+                          "inputSize()"
+                        ],
+                        "pos": "tool.mgv:59:11"
+                      }
+                    ],
+                    "pos": "tool.mgv:56:9"
+                  },
+                  {
+                    "tag": "text-area",
+                    "props": {
+                      "grow": "1",
+                      "monospace": "true",
+                      "placeholder": "粘贴 JSON 内容...",
+                      "v-model": "input"
+                    },
+                    "dynamicProps": {
+                      "error-line": "errorLine()"
+                    },
+                    "events": {
+                      "change": "onInputChange"
+                    },
+                    "vModels": {
+                      "": "input"
+                    },
+                    "pos": "tool.mgv:61:9"
+                  }
+                ],
+                "pos": "tool.mgv:55:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "tool.mgv:67:7"
+              },
+              {
+                "tag": "column",
+                "props": {
+                  "fill": "parent",
+                  "width": "50%"
+                },
+                "children": [
+                  {
+                    "tag": "row",
+                    "props": {
+                      "height": "28",
+                      "padding": "8 12"
+                    },
+                    "dynamicProps": {
+                      "background": "theme.surfaceHover"
+                    },
+                    "children": [
+                      {
+                        "tag": "text",
+                        "props": {
+                          "font-size": "11",
+                          "font-weight": "500"
+                        },
+                        "dynamicProps": {
+                          "color": "theme.textMuted"
+                        },
+                        "text": "{{ viewMode === 'tree' ? '树视图' : '输出' }}",
+                        "interpolations": [
+                          "viewMode === 'tree' ? '树视图' : '输出'"
+                        ],
+                        "pos": "tool.mgv:72:11"
+                      },
+                      {
+                        "tag": "spacer",
+                        "pos": "tool.mgv:75:11"
+                      },
+                      {
+                        "tag": "text",
+                        "props": {
+                          "font-size": "10"
+                        },
+                        "dynamicProps": {
+                          "color": "theme.textMuted"
+                        },
+                        "text": "{{ outputSize() }} B",
+                        "interpolations": [
+                          "outputSize()"
+                        ],
+                        "pos": "tool.mgv:76:11"
+                      }
+                    ],
+                    "pos": "tool.mgv:71:9"
+                  },
+                  {
+                    "tag": "box",
+                    "props": {
+                      "grow": "1",
+                      "v-if": "viewMode === 'text'"
+                    },
+                    "vIf": "viewMode === 'text'",
+                    "children": [
+                      {
+                        "tag": "text-area",
+                        "props": {
+                          "grow": "1",
+                          "monospace": "true",
+                          "read-only": "true"
+                        },
+                        "dynamicProps": {
+                          "spans": "outputSpans()",
+                          "value": "output"
+                        },
+                        "pos": "tool.mgv:81:11"
+                      }
+                    ],
+                    "pos": "tool.mgv:80:9"
+                  },
+                  {
+                    "tag": "box",
+                    "props": {
+                      "grow": "1",
+                      "v-else": "true"
+                    },
+                    "children": [
+                      {
+                        "tag": "scroll",
+                        "props": {
+                          "grow": "1"
+                        },
+                        "children": [
+                          {
+                            "tag": "tree",
+                            "dynamicProps": {
+                              "nodes": "treeNodes()"
+                            },
+                            "events": {
+                              "expand": "onTreeExpand",
+                              "select": "onTreeSelect"
+                            },
+                            "pos": "tool.mgv:88:13"
+                          }
+                        ],
+                        "pos": "tool.mgv:87:11"
+                      }
+                    ],
+                    "pos": "tool.mgv:86:9"
+                  }
+                ],
+                "pos": "tool.mgv:70:7"
+              }
+            ],
+            "pos": "tool.mgv:53:5"
+          },
+          {
+            "tag": "divider",
+            "pos": "tool.mgv:94:5"
+          },
+          {
+            "tag": "row",
+            "props": {
+              "align": "center",
+              "gap": "16",
+              "height": "34",
+              "padding": "8 16"
+            },
+            "dynamicProps": {
+              "background": "theme.surface"
+            },
+            "children": [
+              {
+                "tag": "icon",
+                "props": {
+                  "color": "#22c55e",
+                  "name": "circle-check",
+                  "size": "15",
+                  "v-if": "isValid()"
+                },
+                "vIf": "isValid()",
+                "pos": "tool.mgv:99:7"
+              },
+              {
+                "tag": "icon",
+                "props": {
+                  "color": "#ef4444",
+                  "name": "circle-x",
+                  "size": "15",
+                  "v-else": "true"
+                },
+                "pos": "tool.mgv:100:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "isValid() ? '#22c55e' : '#ef4444'"
+                },
+                "text": "{{ isValid() ? '有效 JSON' : '无效 JSON' }}",
+                "interpolations": [
+                  "isValid() ? '有效 JSON' : '无效 JSON'"
+                ],
+                "pos": "tool.mgv:103:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "{{ statsText() }}",
+                "interpolations": [
+                  "statsText()"
+                ],
+                "pos": "tool.mgv:108:7"
+              },
+              {
+                "tag": "spacer",
+                "pos": "tool.mgv:112:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11",
+                  "v-if": "hasError() \u0026\u0026 canRepair()"
+                },
+                "dynamicProps": {
+                  "color": "theme.accent"
+                },
+                "text": "{{ fixCount() }} 处错误 · 可自动修复",
+                "interpolations": [
+                  "fixCount()"
+                ],
+                "vIf": "hasError() \u0026\u0026 canRepair()",
+                "pos": "tool.mgv:115:7"
+              },
+              {
+                "tag": "divider",
+                "props": {
+                  "vertical": "true"
+                },
+                "pos": "tool.mgv:119:7"
+              },
+              {
+                "tag": "text",
+                "props": {
+                  "font-size": "11"
+                },
+                "dynamicProps": {
+                  "color": "theme.textMuted"
+                },
+                "text": "{{ viewMode === 'tree' ? '点击节点复制路径 · 右键复制值' : '本地处理 · 不保存内容' }}",
+                "interpolations": [
+                  "viewMode === 'tree' ? '点击节点复制路径 · 右键复制值' : '本地处理 · 不保存内容'"
+                ],
+                "pos": "tool.mgv:122:7"
+              }
+            ],
+            "pos": "tool.mgv:97:5"
+          }
+        ],
+        "pos": "tool.mgv:2:3"
+      }
+    }
+  ]
+}

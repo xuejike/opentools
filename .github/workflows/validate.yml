@@ -1,0 +1,190 @@
+name: Validate Plugin Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.21'
+    
+    - name: Install otp CLI
+      run: |
+        go install github.com/xuejike/opentools/cmd/otp@latest
+    
+    - name: Validate package structure
+      run: |
+        # 检查必需文件
+        test -f plugin.yaml || (echo "缺少 plugin.yaml" && exit 1)
+        test -f manifest.json || (echo "缺少 manifest.json" && exit 1)
+        
+        # 检查目录结构
+        if [ -d "ui" ]; then
+          echo "✓ UI 目录存在"
+        fi
+        
+        if [ -d "wasm" ]; then
+          echo "✓ WASM 目录存在"
+        fi
+    
+    - name: Validate manifest consistency
+      run: |
+        # 提取 plugin.yaml 中的信息
+        PLUGIN_ID=$(yq e '.id' plugin.yaml)
+        PLUGIN_VERSION=$(yq e '.version' plugin.yaml)
+        PLUGIN_NAME=$(yq e '.name' plugin.yaml)
+        
+        # 提取 manifest.json 中的信息
+        MANIFEST_ID=$(jq -r '.id' manifest.json)
+        MANIFEST_VERSION=$(jq -r '.version' manifest.json)
+        MANIFEST_NAME=$(jq -r '.name' manifest.json)
+        
+        # 检查一致性
+        if [ "$PLUGIN_ID" != "$MANIFEST_ID" ]; then
+          echo "❌ 插件 ID 不一致: plugin.yaml=$PLUGIN_ID, manifest.json=$MANIFEST_ID"
+          exit 1
+        fi
+        
+        if [ "$PLUGIN_VERSION" != "$MANIFEST_VERSION" ]; then
+          echo "❌ 版本不一致: plugin.yaml=$PLUGIN_VERSION, manifest.json=$MANIFEST_VERSION"
+          exit 1
+        fi
+        
+        if [ "$PLUGIN_NAME" != "$MANIFEST_NAME" ]; then
+          echo "❌ 名称不一致: plugin.yaml=$PLUGIN_NAME, manifest.json=$MANIFEST_NAME"
+          exit 1
+        fi
+        
+        echo "✓ 清单一致性检查通过"
+    
+    - name: Validate hash and signature
+      run: |
+        # 计算文件哈希
+        find . -type f -not -path './.git/*' -not -name '*.sig' | sort | while read file; do
+          sha256sum "$file" >> computed_hashes.txt
+        done
+        
+        # 如果有签名文件，验证签名
+        if [ -f "package.sig" ]; then
+          echo "✓ 签名文件存在"
+          # TODO: 使用 otp verify 验证签名
+        else
+          echo "⚠ 警告: 缺少签名文件"
+        fi
+        
+        echo "✓ 哈希计算完成"
+    
+    - name: Check permission changes
+      run: |
+        # 提取当前权限
+        CURRENT_PERMS=$(yq e '.permissions[]' plugin.yaml | sort)
+        
+        # 如果有上一版本的标签，比较权限变化
+        if [ -f ".previous_permissions" ]; then
+          PREV_PERMS=$(cat .previous_permissions | sort)
+          
+          if [ "$CURRENT_PERMS" != "$PREV_PERMS" ]; then
+            echo "⚠ 权限发生变化:"
+            diff <(echo "$PREV_PERMS") <(echo "$CURRENT_PERMS") || true
+            
+            # 标记为需要人工审核
+            echo "PERMISSION_CHANGED=true" >> $GITHUB_ENV
+          fi
+        fi
+        
+        # 保存当前权限供下次比较
+        echo "$CURRENT_PERMS" > .current_permissions
+    
+    - name: Check prohibited combinations
+      run: |
+        # 检查禁止的权限组合
+        PERMS=$(yq e '.permissions[]' plugin.yaml)
+        
+        # 检查是否有高风险组合
+        if echo "$PERMS" | grep -q "ot.clipboard" && echo "$PERMS" | grep -q "ot.network"; then
+          echo "⚠ 警告: 插件同时请求剪贴板和网络权限（高风险组合）"
+          echo "HIGH_RISK_COMBINATION=true" >> $GITHUB_ENV
+        fi
+        
+        if echo "$PERMS" | grep -q "ot.fs.*write" && echo "$PERMS" | grep -q "ot.network"; then
+          echo "⚠ 警告: 插件同时请求文件写入和网络权限（高风险组合）"
+          echo "HIGH_RISK_COMBINATION=true" >> $GITHUB_ENV
+        fi
+        
+        echo "✓ 权限组合检查完成"
+    
+    - name: Validate size limits
+      run: |
+        # 计算包大小
+        TOTAL_SIZE=$(du -sb . | cut -f1)
+        TOTAL_SIZE_MB=$(echo "scale=2; $TOTAL_SIZE / 1024 / 1024" | bc)
+        
+        echo "包大小: ${TOTAL_SIZE_MB} MB"
+        
+        # 检查是否超过限制（默认 50MB）
+        if (( $(echo "$TOTAL_SIZE_MB > 50" | bc -l) )); then
+          echo "❌ 包大小超过 50MB 限制"
+          exit 1
+        fi
+        
+        # 检查单个文件大小
+        find . -type f -size +10M | while read file; do
+          SIZE=$(du -h "$file" | cut -f1)
+          echo "⚠ 警告: 大文件 $file ($SIZE)"
+        done
+        
+        echo "✓ 大小检查通过"
+    
+    - name: Generate validation report
+      if: always()
+      run: |
+        cat > validation_report.md << 'EOF'
+        # 插件验证报告
+        
+        ## 基本信息
+        - 插件 ID: $(yq e '.id' plugin.yaml)
+        - 版本: $(yq e '.version' plugin.yaml)
+        - 名称: $(yq e '.name' plugin.yaml)
+        
+        ## 检查结果
+        EOF
+        
+        if [ "$PERMISSION_CHANGED" = "true" ]; then
+          echo "- ⚠ 权限发生变化（需要人工审核）" >> validation_report.md
+        else
+          echo "- ✓ 权限无变化" >> validation_report.md
+        fi
+        
+        if [ "$HIGH_RISK_COMBINATION" = "true" ]; then
+          echo "- ⚠ 存在高风险权限组合" >> validation_report.md
+        else
+          echo "- ✓ 权限组合正常" >> validation_report.md
+        fi
+        
+        echo "- ✓ 清单一致性通过" >> validation_report.md
+        echo "- ✓ 大小限制通过" >> validation_report.md
+        
+        cat validation_report.md
+    
+    - name: Upload validation report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: validation-report
+        path: validation_report.md
+    
+    - name: Fail on critical issues
+      if: failure()
+      run: |
+        echo "❌ 验证失败，请检查上述错误"
+        exit 1

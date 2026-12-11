@@ -112,6 +112,6 @@
     - 全部面板/设置页功能测试通过；性能优化（目标 ≤1.2x）随反射优化留待后续版本
 - [x] 10.4 用 `mygo-dsl check` 校验 `ui/*.mgv`，并加入 openDitto 的测试（实现 check/components 命令；新增 `ui_check_test.go` 在项目内注册组件后校验加载）
 - [x] 10.5 按功能拆分 `main.go` 为 `panel.go`/`paste.go`/`settings.go`，并按通用 Go 项目布局重组：入口 `cmd/openditto/`、应用实现与测试 `internal/app/`（含 `ui/` 模板）、ViewModel 独立 `internal/vm/`（依赖注入解耦）、根留 `embed.go`；legacy 布局代码随迁暂留作回退，**彻底删除延后到后续版本**
-- [ ] 10.6 `go tool mygo build` 打包并手动验证面板与设置页
+- [x] 10.6 `go tool mygo build` 打包并手动验证面板与设置页
 - [x] 10.7 编写 `mygo-dsl/README.md`（中文）：补充命令行校验、线程约定（`Window.Update`）、静态资源引用、"与 Vue 的差异"
 - [x] 10.8 更新 `openDitto/README.zh-CN.md` 与 `CHANGELOG.md`，说明界面已由 DSL 驱动

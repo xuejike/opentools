@@ -1,0 +1,6 @@
+<template name="demo">
+  <column padding="16" gap="8" fill>
+    <text font-size="16" :color="theme.accent">你好 {{ name }}</text>
+    <text font-size="12" :color="theme.textMuted">配色与 mock 演示</text>
+  </column>
+</template>

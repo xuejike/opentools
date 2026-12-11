@@ -1,0 +1,95 @@
+name: UI 视觉验证
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # 静态检查：headless，任意 runner
+  static-check:
+    name: 静态一致性检查
+    runs-on: ubuntu-latest
+    steps:
+      - name: 签出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安装 OpenPencil CLI
+        run: npm install -g @zseven-w/openpencil
+
+      - name: 下载依赖
+        run: go mod download
+
+      - name: 导出设计规格
+        run: node scripts/export-design-spec.mjs
+
+      - name: 运行静态验证
+        run: |
+          go test -v ./internal/uitest/ -run "TestStatic|TestLoad|TestParse|TestResolve|TestMatch|TestEval|TestTemplate|TestRender"
+
+  # 运行时验证：需要 GUI 环境
+  runtime-check:
+    name: 运行时视觉验证
+    runs-on: windows-latest
+    needs: static-check
+    steps:
+      - name: 签出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安装 OpenPencil CLI
+        run: npm install -g @zseven-w/openpencil
+
+      - name: 下载依赖
+        run: go mod download
+
+      - name: 导出设计规格
+        run: node scripts/export-design-spec.mjs
+
+      - name: 渲染设计参考图
+        run: go test -v ./internal/uitest/ -run "TestRenderAllReferenceImages"
+
+      - name: 运行运行时验证
+        run: |
+          go test -v ./internal/uitest/ -run "TestIntegration"
+        continue-on-error: true  # GUI 环境可能不稳定
+
+      - name: 上传验证报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-verify-reports
+          path: |
+            internal/uitest/testdata/reports/
+            internal/uitest/testdata/designs/*.png
+          retention-days: 30
+
+      - name: 上传差异图
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-verify-diffs
+          path: internal/uitest/testdata/diffs/
+          retention-days: 30

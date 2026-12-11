@@ -14,6 +14,9 @@ import (
 	"github.com/xuejike/opentools/cmd/otp/internal/pack"
 	"github.com/xuejike/opentools/cmd/otp/internal/test"
 	"github.com/xuejike/opentools/cmd/otp/internal/emit"
+	"github.com/xuejike/opentools/cmd/otp/internal/publish"
+	"github.com/xuejike/opentools/cmd/otp/internal/install"
+	"github.com/xuejike/opentools/cmd/otp/internal/verify"
 )
 
 var (
@@ -38,6 +41,9 @@ func main() {
 	rootCmd.AddCommand(newPackCmd())
 	rootCmd.AddCommand(newTestCmd())
 	rootCmd.AddCommand(newEmitCmd())
+	rootCmd.AddCommand(newPublishCmd())
+	rootCmd.AddCommand(newInstallCmd())
+	rootCmd.AddCommand(newVerifyCmd())
 	rootCmd.AddCommand(newVersionCmd())
 
 	if err := rootCmd.Execute(); err != nil {
@@ -170,6 +176,95 @@ func newEmitCmd() *cobra.Command {
 			return emit.Run(args[0])
 		},
 	}
+
+	return cmd
+}
+
+func newPublishCmd() *cobra.Command {
+	var indexRepo string
+	var branch string
+	var draft bool
+
+	cmd := &cobra.Command{
+		Use:   "publish",
+		Short: "发布插件到市场",
+		Long:  `生成 PR 到插件索引仓库，发布插件到市场。`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := config.Load(cfgFile)
+			if err != nil {
+				return err
+			}
+			opts := &publish.PublishConfig{
+				IndexRepo: indexRepo,
+				Branch:    branch,
+				Draft:     draft,
+			}
+			return publish.Run(cfg, opts)
+		},
+	}
+
+	cmd.Flags().StringVar(&indexRepo, "index-repo", "https://github.com/xuejike/opentools-index", "索引仓库 URL")
+	cmd.Flags().StringVar(&branch, "branch", "main", "目标分支")
+	cmd.Flags().BoolVar(&draft, "draft", false, "创建草稿 PR")
+
+	return cmd
+}
+
+func newInstallCmd() *cobra.Command {
+	var version string
+	var installDir string
+	var force bool
+
+	cmd := &cobra.Command{
+		Use:   "install [plugin-id]",
+		Short: "安装插件",
+		Long:  `从市场安装插件。`,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts := &install.InstallOptions{
+				PluginID:   args[0],
+				Version:    version,
+				InstallDir: installDir,
+				Force:      force,
+			}
+			return install.Run(opts)
+		},
+	}
+
+	cmd.Flags().StringVarP(&version, "version", "v", "", "插件版本 (默认最新)")
+	cmd.Flags().StringVarP(&installDir, "dir", "d", "", "安装目录")
+	cmd.Flags().BoolVar(&force, "force", false, "强制重新安装")
+
+	return cmd
+}
+
+func newVerifyCmd() *cobra.Command {
+	var cleanInstall bool
+	var upgrade bool
+	var stress bool
+	var reportPath string
+
+	cmd := &cobra.Command{
+		Use:   "verify [package]",
+		Short: "验证插件包",
+		Long:  `验证插件包的完整性、签名和安装正确性。`,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts := &verify.VerifyOptions{
+				PackagePath:  args[0],
+				CleanInstall: cleanInstall,
+				Upgrade:      upgrade,
+				Stress:       stress,
+				ReportPath:   reportPath,
+			}
+			return verify.Run(opts)
+		},
+	}
+
+	cmd.Flags().BoolVar(&cleanInstall, "clean-install", false, "进行干净安装验证")
+	cmd.Flags().BoolVar(&upgrade, "upgrade", false, "进行升级验证")
+	cmd.Flags().BoolVar(&stress, "stress", false, "进行压力测试")
+	cmd.Flags().StringVarP(&reportPath, "report", "r", "", "输出报告路径")
 
 	return cmd
 }

@@ -1,59 +1,46 @@
 @echo off
-REM 视觉回归测试脚本 (Windows 版本)
-REM 用法: visual-test.bat [test-name]
+REM UI 视觉验证脚本 (Windows 版本)
+REM 用法: visual-test.bat [界面名] [主题]
+REM 示例: visual-test.bat "主面板" light
 
 setlocal enabledelayedexpansion
 
 set "SCRIPT_DIR=%~dp0"
 set "PROJECT_DIR=%SCRIPT_DIR%.."
-set "TESTDATA_DIR=%PROJECT_DIR%\internal\uitest\testdata"
-set "DESIGNS_DIR=%TESTDATA_DIR%\designs"
-set "DIFFS_DIR=%TESTDATA_DIR%\diffs"
+set "SPEC_FILE=%PROJECT_DIR%\internal\uitest\testdata\design-spec.json"
+set "OUTPUT_DIR=%PROJECT_DIR%\internal\uitest\testdata\reports"
 
 echo ==========================================
-echo   openTools 视觉回归测试
+echo   openTools UI 视觉验证
 echo ==========================================
 echo.
 
-REM 检查设计稿目录
-if not exist "%DESIGNS_DIR%" (
-    echo [警告] 设计稿目录不存在: %DESIGNS_DIR%
-    echo.
-    echo 请按照以下步骤导出设计稿：
-    echo.
-    echo 1. 打开 Figma 文件: %PROJECT_DIR%\docs\UI.fig
-    echo 2. 选择要导出的画板（页面）
-    echo 3. 在右侧面板中找到 "Export" 部分
-    echo 4. 选择导出格式为 PNG
-    echo 5. 设置导出比例为 1x
-    echo 6. 点击 "Export" 按钮
-    echo 7. 将导出的 PNG 文件保存到: %DESIGNS_DIR%
-    echo.
-    echo 建议的文件命名：
-    echo   - 主面板亮色: panel_light.png
-    echo   - 主面板暗色: panel_dark.png
-    echo.
-    set /p CONTINUE="是否继续运行测试（跳过视觉测试）? [y/N] "
-    if /i not "!CONTINUE!"=="y" exit /b 1
+REM 参数
+set "IFACE=%~1"
+set "THEME=%~2"
+if "%IFACE%"=="" set "IFACE=主面板"
+if "%THEME%"=="" set "THEME=light"
+
+echo 界面: %IFACE%
+echo 主题: %THEME%
+echo.
+
+REM 检查设计规格文件
+if not exist "%SPEC_FILE%" (
+    echo [错误] 设计规格文件不存在: %SPEC_FILE%
+    echo 请先运行: node scripts/export-design-spec.mjs
+    exit /b 1
 )
 
-REM 创建差异输出目录
-if not exist "%DIFFS_DIR%" mkdir "%DIFFS_DIR%"
+REM 创建输出目录
+if not exist "%OUTPUT_DIR%" mkdir "%OUTPUT_DIR%"
 
-REM 运行测试
-echo 运行视觉回归测试...
+REM 运行验证
+echo 运行验证...
 echo.
 
 cd /d "%PROJECT_DIR%"
-
-if "%~1"=="" (
-    REM 运行所有视觉测试
-    go test -v ./internal/uitest/
-) else (
-    REM 运行指定测试
-    echo 运行测试: %~1
-    go test -v -run "%~1" ./internal/uitest/
-)
+go run ./cmd/uitest -iface "%IFACE%" -theme "%THEME%" -out "%OUTPUT_DIR%"
 
 set "TEST_EXIT_CODE=%ERRORLEVEL%"
 
@@ -61,16 +48,11 @@ echo.
 echo ==========================================
 
 if %TEST_EXIT_CODE% EQU 0 (
-    echo [成功] 所有视觉测试通过
+    echo [成功] 验证通过
 ) else (
-    echo [失败] 视觉测试失败
+    echo [失败] 验证失败
     echo.
-    echo 差异图像已保存到: %DIFFS_DIR%
-    echo.
-    echo 查看差异：
-    if exist "%DIFFS_DIR%" (
-        dir /b "%DIFFS_DIR%" 2>nul
-    )
+    echo 查看报告: %OUTPUT_DIR%
 )
 
 echo ==========================================

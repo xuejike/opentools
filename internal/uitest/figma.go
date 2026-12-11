@@ -17,8 +17,9 @@ type FigmaConfig struct {
 	Artboards map[string]string
 }
 
-// DesignSpec 设计规格
-type DesignSpec struct {
+// FigmaSpec 旧版 Figma PNG 设计规格占位（已被 designspec.go 的结构化 DesignSpec 取代，
+// 仅保留供旧占位测试编译，5.4 将替换）。
+type FigmaSpec struct {
 	// 名称
 	Name string
 	// 设计稿图像
@@ -31,8 +32,8 @@ type DesignSpec struct {
 
 // LoadDesignSpecs 从 Figma 导出的 PNG 加载设计规格
 // 注意：Figma .fig 文件是专有格式，需要先从 Figma 导出为 PNG
-func LoadDesignSpecs(config FigmaConfig) ([]*DesignSpec, error) {
-	var specs []*DesignSpec
+func LoadDesignSpecs(config FigmaConfig) ([]*FigmaSpec, error) {
+	var specs []*FigmaSpec
 
 	// 检查导出目录是否存在
 	if _, err := os.Stat(config.ExportDir); os.IsNotExist(err) {
@@ -53,7 +54,7 @@ func LoadDesignSpecs(config FigmaConfig) ([]*DesignSpec, error) {
 			theme = "dark"
 		}
 
-		specs = append(specs, &DesignSpec{
+		specs = append(specs, &FigmaSpec{
 			Name:  name,
 			Image: img,
 			Theme: theme,
