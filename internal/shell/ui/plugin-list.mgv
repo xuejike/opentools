@@ -1,0 +1,58 @@
+<!--
+  内置列表模式 UI（框架提供）。
+  用于 ui.mode: "list" 的插件，插件只需提供 Items() 数据。
+  布局：顶栏面包屑 + 搜索框 + 列表
+-->
+<template name="plugin-list" auto-height>
+  <column>
+    <!-- 顶栏：面包屑 -->
+    <row padding="12 16" height="38" gap="12" align="center" :background="theme.surface">
+      <icon :name="PluginIcon" size="20" :color="theme.accent" />
+      <text font-size="14" font-weight="600">{{ PluginName }}</text>
+      <text font-size="12" :color="theme.textMuted">/</text>
+      <text font-size="12" :color="theme.textMuted">{{ FeatureName }}</text>
+      <text grow="1" />
+      <text font-size="11" :color="theme.textMuted">Esc 返回</text>
+    </row>
+
+    <!-- 搜索框 -->
+    <row padding="12 16" height="52" gap="12" align="center">
+      <icon name="search" size="20" :color="theme.textMuted" />
+      <text-input :value="Query" bind="input" bare grow="1" font-size="16"
+                  placeholder="搜索..." label="搜索"
+                  @change="OnQueryChange" />
+    </row>
+
+    <divider />
+
+    <!-- 列表内容 -->
+    <list state="list" :count="ItemCount" @submit="Open">
+      <item>
+        <row padding="8 12" gap="12" align="center" radius="8"
+             :background="rowBackground(i)">
+          <icon :name="ItemIcon(i)" size="22" :color="rowIconColor(i)" />
+          <column grow="1" gap="2">
+            <text font-size="14" :color="rowTextColor(i)">
+              {{ ItemTitle(i) }}
+            </text>
+            <text font-size="12" :color="rowMutedColor(i)">
+              {{ ItemSubtitle(i) }}
+            </text>
+          </column>
+          <badge v-if="isSelected(i)" variant="accent">Enter 打开</badge>
+        </row>
+      </item>
+      <empty>
+        <column padding="24" align="center" gap="8">
+          <icon name="search-x" size="32" :color="theme.textMuted" />
+          <text :color="theme.textMuted">暂无数据</text>
+        </column>
+      </empty>
+    </list>
+  </column>
+</template>
+
+<shortcuts>
+  <shortcut key="Escape" @press="Close" />
+  <shortcut key="Enter" @press="Open" />
+</shortcuts>

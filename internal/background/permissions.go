@@ -9,7 +9,7 @@ import (
 
 // 权限相关错误
 var (
-	ErrPermissionDenied = errors.New("permission denied")
+	ErrPermissionDenied   = errors.New("permission denied")
 	ErrPermissionNotFound = errors.New("permission not found")
 )
 
@@ -42,13 +42,13 @@ type PermissionGrant struct {
 // PermissionManager 权限管理器。
 type PermissionManager struct {
 	mu sync.RWMutex
-	
+
 	// 权限定义
 	definitions map[string]*Permission
-	
+
 	// 授权记录
 	grants map[string]map[string]*PermissionGrant // pluginID -> permission -> grant
-	
+
 	// 高风险权限列表
 	highRiskPerms []string
 }
@@ -67,7 +67,7 @@ func NewPermissionManager() *PermissionManager {
 			"system.notify",
 		},
 	}
-	
+
 	// 注册默认权限
 	pm.RegisterPermission(&Permission{
 		Name:        "clipboard.read",
@@ -111,7 +111,7 @@ func NewPermissionManager() *PermissionManager {
 		HighRisk:    false,
 		Icon:        "play",
 	})
-	
+
 	return pm
 }
 
@@ -126,7 +126,7 @@ func (pm *PermissionManager) RegisterPermission(perm *Permission) {
 func (pm *PermissionManager) GetPermission(name string) (*Permission, error) {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	perm, ok := pm.definitions[name]
 	if !ok {
 		return nil, ErrPermissionNotFound
@@ -138,7 +138,7 @@ func (pm *PermissionManager) GetPermission(name string) (*Permission, error) {
 func (pm *PermissionManager) ListPermissions() []*Permission {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	result := make([]*Permission, 0, len(pm.definitions))
 	for _, perm := range pm.definitions {
 		result = append(result, perm)
@@ -150,7 +150,7 @@ func (pm *PermissionManager) ListPermissions() []*Permission {
 func (pm *PermissionManager) IsHighRisk(name string) bool {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	for _, hr := range pm.highRiskPerms {
 		if hr == name {
 			return true
@@ -163,17 +163,17 @@ func (pm *PermissionManager) IsHighRisk(name string) bool {
 func (pm *PermissionManager) Grant(pluginID, permission string) error {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()
-	
+
 	// 检查权限是否存在
 	if _, ok := pm.definitions[permission]; !ok {
 		return ErrPermissionNotFound
 	}
-	
+
 	// 初始化插件授权记录
 	if pm.grants[pluginID] == nil {
 		pm.grants[pluginID] = make(map[string]*PermissionGrant)
 	}
-	
+
 	// 创建授权记录
 	pm.grants[pluginID][permission] = &PermissionGrant{
 		PluginID:   pluginID,
@@ -181,7 +181,7 @@ func (pm *PermissionManager) Grant(pluginID, permission string) error {
 		GrantedAt:  time.Now(),
 		Revoked:    false,
 	}
-	
+
 	return nil
 }
 
@@ -189,20 +189,20 @@ func (pm *PermissionManager) Grant(pluginID, permission string) error {
 func (pm *PermissionManager) Revoke(pluginID, permission string) error {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()
-	
+
 	pluginGrants, ok := pm.grants[pluginID]
 	if !ok {
 		return ErrPermissionNotFound
 	}
-	
+
 	grant, ok := pluginGrants[permission]
 	if !ok {
 		return ErrPermissionNotFound
 	}
-	
+
 	grant.Revoked = true
 	grant.RevokedAt = time.Now()
-	
+
 	return nil
 }
 
@@ -210,17 +210,17 @@ func (pm *PermissionManager) Revoke(pluginID, permission string) error {
 func (pm *PermissionManager) IsGranted(pluginID, permission string) bool {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	pluginGrants, ok := pm.grants[pluginID]
 	if !ok {
 		return false
 	}
-	
+
 	grant, ok := pluginGrants[permission]
 	if !ok {
 		return false
 	}
-	
+
 	return !grant.Revoked
 }
 
@@ -236,12 +236,12 @@ func (pm *PermissionManager) CheckPermission(pluginID, permission string) error 
 func (pm *PermissionManager) GetPluginPermissions(pluginID string) []*PermissionGrant {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	pluginGrants, ok := pm.grants[pluginID]
 	if !ok {
 		return nil
 	}
-	
+
 	result := make([]*PermissionGrant, 0, len(pluginGrants))
 	for _, grant := range pluginGrants {
 		result = append(result, grant)
@@ -253,7 +253,7 @@ func (pm *PermissionManager) GetPluginPermissions(pluginID string) []*Permission
 func (pm *PermissionManager) GetGrantedPlugins(permission string) []string {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	var result []string
 	for pluginID, pluginGrants := range pm.grants {
 		if grant, ok := pluginGrants[permission]; ok && !grant.Revoked {
@@ -267,12 +267,12 @@ func (pm *PermissionManager) GetGrantedPlugins(permission string) []string {
 func (pm *PermissionManager) RevokeAll(pluginID string) {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()
-	
+
 	pluginGrants, ok := pm.grants[pluginID]
 	if !ok {
 		return
 	}
-	
+
 	now := time.Now()
 	for _, grant := range pluginGrants {
 		if !grant.Revoked {
@@ -286,12 +286,12 @@ func (pm *PermissionManager) RevokeAll(pluginID string) {
 func (pm *PermissionManager) HasHighRiskPermissions(pluginID string) bool {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
-	
+
 	pluginGrants, ok := pm.grants[pluginID]
 	if !ok {
 		return false
 	}
-	
+
 	for _, grant := range pluginGrants {
 		if !grant.Revoked && pm.isHighRiskLocked(grant.Permission) {
 			return true

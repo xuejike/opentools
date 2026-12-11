@@ -8,15 +8,15 @@ import (
 // WindowManager 管理窗口状态。
 type WindowManager struct {
 	mu sync.RWMutex
-	
+
 	// 窗口标题
 	title string
-	
+
 	// 子输入框
-	subInputEnabled bool
+	subInputEnabled     bool
 	subInputPlaceholder string
-	subInputValue string
-	
+	subInputValue       string
+
 	// 事件监听器
 	listeners map[string][]func(interface{})
 }
@@ -34,7 +34,7 @@ func (m *WindowManager) SetTitle(title string) {
 	m.mu.Lock()
 	m.title = title
 	m.mu.Unlock()
-	
+
 	m.emit("title", title)
 }
 
@@ -52,7 +52,7 @@ func (m *WindowManager) SetSubInput(placeholder string) {
 	m.subInputPlaceholder = placeholder
 	m.subInputValue = ""
 	m.mu.Unlock()
-	
+
 	m.emit("subInput", map[string]interface{}{
 		"enabled":     true,
 		"placeholder": placeholder,
@@ -66,7 +66,7 @@ func (m *WindowManager) DisableSubInput() {
 	m.subInputPlaceholder = ""
 	m.subInputValue = ""
 	m.mu.Unlock()
-	
+
 	m.emit("subInput", map[string]interface{}{
 		"enabled": false,
 	})
@@ -91,7 +91,7 @@ func (m *WindowManager) SetSubInputValue(value string) {
 	m.mu.Lock()
 	m.subInputValue = value
 	m.mu.Unlock()
-	
+
 	m.emit("subInputValue", value)
 }
 
@@ -106,7 +106,7 @@ func (m *WindowManager) GetSubInputValue() string {
 func (m *WindowManager) On(event string, callback func(interface{})) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	m.listeners[event] = append(m.listeners[event], callback)
 }
 
@@ -115,7 +115,7 @@ func (m *WindowManager) emit(event string, data interface{}) {
 	m.mu.RLock()
 	listeners := m.listeners[event]
 	m.mu.RUnlock()
-	
+
 	for _, cb := range listeners {
 		go cb(data)
 	}

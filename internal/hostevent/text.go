@@ -67,14 +67,14 @@ func (t *TextAPI) FormatDate(tm time.Time, format string) string {
 	// YYYY-MM-DD, YYYY/MM/DD, YYYY年MM月DD日
 	// HH:mm:ss, HH:mm
 	// YYYY-MM-DD HH:mm:ss
-	
+
 	format = strings.ReplaceAll(format, "YYYY", fmt.Sprintf("%04d", tm.Year()))
 	format = strings.ReplaceAll(format, "MM", fmt.Sprintf("%02d", tm.Month()))
 	format = strings.ReplaceAll(format, "DD", fmt.Sprintf("%02d", tm.Day()))
 	format = strings.ReplaceAll(format, "HH", fmt.Sprintf("%02d", tm.Hour()))
 	format = strings.ReplaceAll(format, "mm", fmt.Sprintf("%02d", tm.Minute()))
 	format = strings.ReplaceAll(format, "ss", fmt.Sprintf("%02d", tm.Second()))
-	
+
 	return format
 }
 
@@ -84,25 +84,25 @@ func (t *TextAPI) FormatNumber(num float64, format string) string {
 	// , 千分位分隔
 	// .N 小数位数
 	// % 百分比
-	
+
 	if strings.Contains(format, "%") {
 		return fmt.Sprintf("%.2f%%", num*100)
 	}
-	
+
 	// 解析小数位数
 	decimals := 2
 	if idx := strings.Index(format, "."); idx >= 0 {
 		fmt.Sscanf(format[idx+1:], "%d", &decimals)
 	}
-	
+
 	// 格式化
 	result := fmt.Sprintf("%.*f", decimals, num)
-	
+
 	// 千分位分隔
 	if strings.Contains(format, ",") {
 		result = addThousandsSeparator(result)
 	}
-	
+
 	return result
 }
 
@@ -172,14 +172,14 @@ func wildcardToRegex(pattern string) string {
 func addThousandsSeparator(num string) string {
 	parts := strings.Split(num, ".")
 	integer := parts[0]
-	
+
 	// 处理负数
 	negative := false
 	if strings.HasPrefix(integer, "-") {
 		negative = true
 		integer = integer[1:]
 	}
-	
+
 	// 添加千分位
 	var result strings.Builder
 	for i, c := range integer {
@@ -188,23 +188,23 @@ func addThousandsSeparator(num string) string {
 		}
 		result.WriteRune(c)
 	}
-	
+
 	formatted := result.String()
 	if negative {
 		formatted = "-" + formatted
 	}
-	
+
 	if len(parts) > 1 {
 		formatted += "." + parts[1]
 	}
-	
+
 	return formatted
 }
 
 func splitWords(text string) []string {
 	var words []string
 	var current strings.Builder
-	
+
 	for i, r := range text {
 		if i > 0 && unicode.IsUpper(r) {
 			if current.Len() > 0 {
@@ -220,10 +220,10 @@ func splitWords(text string) []string {
 		}
 		current.WriteRune(r)
 	}
-	
+
 	if current.Len() > 0 {
 		words = append(words, current.String())
 	}
-	
+
 	return words
 }

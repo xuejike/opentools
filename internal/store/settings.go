@@ -2,8 +2,11 @@ package store
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"strings"
 )
 
 // DeviceID 返回本机的设备 ID。
@@ -47,7 +50,7 @@ func (db *DB) GetSetting(key string) (string, bool, error) {
 	var value string
 	err := db.conn.QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&value)
 	if err != nil {
-		if err.Error() == "sql: no rows in result set" {
+		if errors.Is(err, sql.ErrNoRows) {
 			return "", false, nil
 		}
 		return "", false, err
@@ -87,4 +90,31 @@ func (db *DB) GetSettingWithDefault(key, defaultValue string) (string, error) {
 		return defaultValue, nil
 	}
 	return value, nil
+}
+
+// SettingEntry 是一条设置及其最后修改时间（Unix 秒）。
+type SettingEntry struct {
+	Value     string `json:"value"`
+	UpdatedAt int64  `json:"updatedAt"`
+}
+
+// ListSettings 返回键以 prefix 开头的全部设置（prefix 为空返回全部）。
+func (db *DB) ListSettings(prefix string) (map[string]SettingEntry, error) {
+	// LIKE 里的 % _ \ 需要转义，prefix 来自调用方，不能当作通配符
+	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)
+	rows, err := db.conn.Query(`SELECT key, value, updated_at FROM settings WHERE key LIKE ? ESCAPE '\'`, esc+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]SettingEntry{}
+	for rows.Next() {
+		var k string
+		var e SettingEntry
+		if err := rows.Scan(&k, &e.Value, &e.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out[k] = e
+	}
+	return out, rows.Err()
 }

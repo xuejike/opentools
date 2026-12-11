@@ -15,8 +15,8 @@ type QuickProcessDeps struct {
 	List  *ui.ListState
 
 	// 引擎信息
-	CurrentEngineName func() string
-	CurrentEngineIcon func() string
+	CurrentEngineName  func() string
+	CurrentEngineIcon  func() string
 	CurrentPlaceholder func() string
 
 	// 结果查询
@@ -38,15 +38,15 @@ type QuickProcessDeps struct {
 	Shortcut *string
 
 	// 动作
-	OnQueryChange   func()
-	OnSubmit        func()
-	OnResultSubmit  func()
-	ToggleEngine    func()
-	SelectEngine    func(i int)
-	ClearQuery      func()
-	Hide            func()
-	MoveNext        func()
-	MovePrev        func()
+	OnQueryChange  func()
+	OnSubmit       func()
+	OnResultSubmit func()
+	ToggleEngine   func()
+	SelectEngine   func(i int)
+	ClearQuery     func()
+	Hide           func()
+	MoveNext       func()
+	MovePrev       func()
 }
 
 // QuickProcessVM 快速处理面板 ViewModel。

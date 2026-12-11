@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 
 	_ "modernc.org/sqlite"
@@ -34,16 +35,16 @@ var dangerousPatterns = []*regexp.Regexp{
 // DBManager 管理插件数据库。
 type DBManager struct {
 	mu sync.RWMutex
-	
+
 	// pluginID -> *sql.DB
 	databases map[string]*sql.DB
-	
+
 	// 数据目录
 	dataDir string
-	
+
 	// 配额限制（字节）
 	quotaPerPlugin int64
-	
+
 	// 当前使用量
 	usage map[string]int64
 }
@@ -53,7 +54,7 @@ func NewDBManager(dataDir string, quotaPerPlugin int64) (*DBManager, error) {
 	if err := os.MkdirAll(dataDir, 0755); err != nil {
 		return nil, err
 	}
-	
+
 	return &DBManager{
 		databases:      make(map[string]*sql.DB),
 		dataDir:        dataDir,
@@ -64,26 +65,30 @@ func NewDBManager(dataDir string, quotaPerPlugin int64) (*DBManager, error) {
 
 // GetDB 获取或创建插件数据库。
 func (m *DBManager) GetDB(pluginID string) (*sql.DB, error) {
+	// 插件 ID 会拼进文件路径，必须拒绝路径分隔符与 ..
+	if pluginID == "" || strings.ContainsAny(pluginID, `/\:`) || strings.Contains(pluginID, "..") {
+		return nil, fmt.Errorf("invalid plugin id %q", pluginID)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	if db, ok := m.databases[pluginID]; ok {
 		return db, nil
 	}
-	
+
 	// 创建数据库
 	dbPath := filepath.Join(m.dataDir, pluginID+".db")
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 设置 WAL 模式
 	if _, err := db.Exec("PRAGMA journal_mode=WAL"); err != nil {
 		db.Close()
 		return nil, err
 	}
-	
+
 	m.databases[pluginID] = db
 	return db, nil
 }
@@ -92,7 +97,7 @@ func (m *DBManager) GetDB(pluginID string) (*sql.DB, error) {
 func (m *DBManager) CloseDB(pluginID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	if db, ok := m.databases[pluginID]; ok {
 		delete(m.databases, pluginID)
 		return db.Close()
@@ -104,7 +109,7 @@ func (m *DBManager) CloseDB(pluginID string) error {
 func (m *DBManager) CloseAll() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	for id, db := range m.databases {
 		db.Close()
 		delete(m.databases, id)
@@ -117,17 +122,17 @@ func (m *DBManager) Exec(pluginID, sqlStmt string, args ...interface{}) (int64, 
 	if err := checkDangerousSQL(sqlStmt); err != nil {
 		return 0, err
 	}
-	
+
 	db, err := m.GetDB(pluginID)
 	if err != nil {
 		return 0, err
 	}
-	
+
 	result, err := db.Exec(sqlStmt, args...)
 	if err != nil {
 		return 0, err
 	}
-	
+
 	return result.RowsAffected()
 }
 
@@ -136,24 +141,24 @@ func (m *DBManager) Query(pluginID, sqlStmt string, args ...interface{}) ([]byte
 	if err := checkDangerousSQL(sqlStmt); err != nil {
 		return nil, err
 	}
-	
+
 	db, err := m.GetDB(pluginID)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	rows, err := db.Query(sqlStmt, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	
+
 	// 获取列名
 	columns, err := rows.Columns()
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 构建结果
 	var results []map[string]interface{}
 	for rows.Next() {
@@ -162,11 +167,11 @@ func (m *DBManager) Query(pluginID, sqlStmt string, args ...interface{}) ([]byte
 		for i := range values {
 			valuePtrs[i] = &values[i]
 		}
-		
+
 		if err := rows.Scan(valuePtrs...); err != nil {
 			return nil, err
 		}
-		
+
 		row := make(map[string]interface{})
 		for i, col := range columns {
 			val := values[i]
@@ -179,18 +184,18 @@ func (m *DBManager) Query(pluginID, sqlStmt string, args ...interface{}) ([]byte
 		}
 		results = append(results, row)
 	}
-	
+
 	// 序列化为 JSON
 	data, err := json.Marshal(results)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 检查大小限制（4MB）
 	if len(data) > 4*1024*1024 {
 		return nil, ErrQueryTooLarge
 	}
-	
+
 	return data, nil
 }
 
@@ -200,18 +205,17 @@ func (m *DBManager) KVSet(pluginID, key string, value interface{}) error {
 	if err != nil {
 		return err
 	}
-	
+
 	// 确保 KV 表存在
 	db, err := m.GetDB(pluginID)
 	if err != nil {
 		return err
 	}
-	
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS _kv (key TEXT PRIMARY KEY, value TEXT)`)
-	if err != nil {
+
+	if err := ensureKV(db); err != nil {
 		return err
 	}
-	
+
 	_, err = db.Exec(`INSERT OR REPLACE INTO _kv (key, value) VALUES (?, ?)`, key, string(data))
 	return err
 }
@@ -222,7 +226,11 @@ func (m *DBManager) KVGet(pluginID, key string) (interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
+	if err := ensureKV(db); err != nil {
+		return nil, err
+	}
+
 	var value string
 	err = db.QueryRow(`SELECT value FROM _kv WHERE key = ?`, key).Scan(&value)
 	if err == sql.ErrNoRows {
@@ -231,12 +239,12 @@ func (m *DBManager) KVGet(pluginID, key string) (interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	var result interface{}
 	if err := json.Unmarshal([]byte(value), &result); err != nil {
 		return nil, err
 	}
-	
+
 	return result, nil
 }
 
@@ -246,7 +254,10 @@ func (m *DBManager) KVDelete(pluginID, key string) error {
 	if err != nil {
 		return err
 	}
-	
+
+	if err := ensureKV(db); err != nil {
+		return err
+	}
 	_, err = db.Exec(`DELETE FROM _kv WHERE key = ?`, key)
 	return err
 }
@@ -257,17 +268,17 @@ func (m *DBManager) Tx(pluginID string, fn func(tx *sql.Tx) error) error {
 	if err != nil {
 		return err
 	}
-	
+
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
-	
+
 	if err := fn(tx); err != nil {
 		tx.Rollback()
 		return err
 	}
-	
+
 	return tx.Commit()
 }
 
@@ -297,7 +308,13 @@ func checkDangerousSQL(sqlStmt string) error {
 // DeleteDatabase 删除插件数据库。
 func (m *DBManager) DeleteDatabase(pluginID string) error {
 	m.CloseDB(pluginID)
-	
+
 	dbPath := filepath.Join(m.dataDir, pluginID+".db")
 	return os.Remove(dbPath)
+}
+
+// ensureKV 保证 KV 表存在。读与删除也要调用：插件可能在第一次写入之前就读取。
+func ensureKV(db *sql.DB) error {
+	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS _kv (key TEXT PRIMARY KEY, value TEXT)`)
+	return err
 }

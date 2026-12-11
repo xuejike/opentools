@@ -7,17 +7,19 @@
         <row padding="14 16" gap="12" align="center">
           <column grow="1" gap="2">
             <text font-size="14">开机启动</text>
-            <text font-size="12" :color="theme.textMuted">系统启动时自动运行 openTools</text>
+            <text font-size="12" :color="theme.textMuted">系统启动时自动运行 openTools（仅本机，不参与同步）</text>
           </column>
           <switch v-model="autoStart" hide-label />
         </row>
         <divider />
-        <row padding="14 16" gap="12" align="center">
+        <row padding="14 16" gap="8" align="center">
           <column grow="1" gap="2">
             <text font-size="14">主题</text>
             <text font-size="12" :color="theme.textMuted">界面外观</text>
           </column>
-          <select v-model="appTheme" :options="['浅色', '深色', '跟随系统']" />
+          <button :variant="appTheme == '浅色' ? 'primary' : 'outline'" @click="setTheme('浅色')">浅色</button>
+          <button :variant="appTheme == '深色' ? 'primary' : 'outline'" @click="setTheme('深色')">深色</button>
+          <button :variant="appTheme == '跟随系统' ? 'primary' : 'outline'" @click="setTheme('跟随系统')">跟随系统</button>
         </row>
         <divider />
         <row padding="14 16" gap="12" align="center">
@@ -26,14 +28,6 @@
             <text font-size="12" :color="theme.textMuted">记录最近搜索的关键词</text>
           </column>
           <switch v-model="searchHistory" hide-label />
-        </row>
-        <divider />
-        <row padding="14 16" gap="12" align="center">
-          <column grow="1" gap="2">
-            <text font-size="14">清除缓存</text>
-            <text font-size="12" :color="theme.textMuted">清除应用索引与图标缓存</text>
-          </column>
-          <button variant="outline" @click="clearCache">清除</button>
         </row>
       </column>
       <text v-if="notice != ''" font-size="12" :color="theme.textMuted">{{ notice }}</text>

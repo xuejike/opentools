@@ -28,3 +28,9 @@ Desktop.ini
 # 基准测试结果
 *.bench
 /benchmarks/results/
+
+# 测试缓存
+/test-cache/
+
+# 内置 wasm 插件产物（由 go generate ./internal/builtin/assets 生成）
+/internal/builtin/assets/*/

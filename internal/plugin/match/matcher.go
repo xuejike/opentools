@@ -25,9 +25,9 @@ type CmdEntry struct {
 	Label string
 
 	// keyword
-	Keyword      string // 关键字
-	PinyinFull   string // 拼音全拼
-	PinyinFirst  string // 拼音首字母
+	Keyword     string // 关键字
+	PinyinFull  string // 拼音全拼
+	PinyinFirst string // 拼音首字母
 
 	// regex / window
 	CompiledRegex *regexp.Regexp

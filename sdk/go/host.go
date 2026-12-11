@@ -41,19 +41,19 @@ func (h *Host) Call(method string, args interface{}) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	handle, err := h.call(method, argsBytes)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 获取结果
 	buf := make([]byte, 4096)
 	n, err := h.result(handle, buf)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 如果缓冲不足，重新分配
 	if n > len(buf) {
 		buf = make([]byte, n)
@@ -62,7 +62,7 @@ func (h *Host) Call(method string, args interface{}) (json.RawMessage, error) {
 			return nil, err
 		}
 	}
-	
+
 	return json.RawMessage(buf[:n]), nil
 }
 
@@ -72,7 +72,7 @@ func (h *Host) CallWithResult(method string, args interface{}, result interface{
 	if err != nil {
 		return err
 	}
-	
+
 	var resp struct {
 		OK    bool            `json:"ok"`
 		Data  json.RawMessage `json:"data"`
@@ -81,22 +81,22 @@ func (h *Host) CallWithResult(method string, args interface{}, result interface{
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	
+
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		return err
 	}
-	
+
 	if !resp.OK {
 		if resp.Error != nil {
 			return errors.New(resp.Error.Code + ": " + resp.Error.Message)
 		}
 		return ErrCallFailed
 	}
-	
+
 	if result != nil {
 		return json.Unmarshal(resp.Data, result)
 	}
-	
+
 	return nil
 }
 

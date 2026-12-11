@@ -1,0 +1,34 @@
+<!-- 设置 · 插件列表 -->
+<component name="plugins">
+  <scroll grow="1">
+    <column padding="24 28" gap="16">
+      <text font-size="22" bold>插件</text>
+      <column radius="10" :border="theme.border" background="#FFFFFF">
+        <column v-for="(p, i) in plugins" :key="p.id">
+          <row padding="14 16" gap="12" align="center">
+            <row width="40" height="40" radius="8" :background="p.iconBg" align="center" @click="showPluginDetail(p.i)">
+              <icon :name="p.icon" size="20" :color="p.iconColor" />
+            </row>
+            <column grow="1" gap="2" @click="showPluginDetail(p.i)">
+              <row gap="8" align="center">
+                <text font-size="14" bold>{{ p.name }}</text>
+                <text font-size="11" :color="theme.textMuted">{{ p.version }}</text>
+                <row v-if="p.running" gap="4" padding="2 6" radius="4" background="#ECFDF5" align="center">
+                  <text font-size="11" color="#059669">运行中</text>
+                </row>
+                <row v-if="!p.enabled" gap="4" padding="2 6" radius="4" background="#F3F4F6" align="center">
+                  <text font-size="11" color="#6B7280">已禁用</text>
+                </row>
+              </row>
+              <text font-size="12" :color="theme.textMuted">{{ p.desc }}</text>
+            </column>
+            <button v-if="p.running" variant="outline" @click="stopPlugin(p.i)">停止</button>
+          </row>
+          <divider v-if="!p.last" />
+        </column>
+      </column>
+      <text font-size="12" :color="theme.textMuted">{{ pluginSummary }}</text>
+      <text v-if="notice != ''" font-size="12" :color="theme.textMuted">{{ notice }}</text>
+    </column>
+  </scroll>
+</component>

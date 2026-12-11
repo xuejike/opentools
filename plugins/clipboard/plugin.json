@@ -1,0 +1,34 @@
+{
+  "id": "com.opentools.clipboard",
+  "name": "超级剪贴板",
+  "version": "1.1.0",
+  "apiVersion": 1,
+  "main": "plugin.wasm",
+  "memoryMB": 32,
+  "features": [
+    {
+      "code": "clipboard-history",
+      "explain": "打开剪贴板历史",
+      "cmds": [
+        { "type": "keyword", "match": "剪贴板", "label": "剪贴板历史" },
+        { "type": "keyword", "match": "clipboard", "label": "剪贴板历史" },
+        { "type": "keyword", "match": "history", "label": "剪贴板历史" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/clipboard.mgv"],
+        "view": "clipboard",
+        "state": ["query", "items", "count"],
+        "actions": ["select", "pin", "delete", "clear"]
+      }
+    }
+  ],
+  "subscribes": ["system.clipboard.change"],
+  "publishes": ["item-selected", "history-cleared"],
+  "permissions": ["db", "clipboard.read", "clipboard.write", "clipboard.watch"],
+  "sync": { "kv": ["history"] },
+  "quickActivate": {
+    "shortcut": "Ctrl+`",
+    "feature": "clipboard-history"
+  }
+}

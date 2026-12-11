@@ -10,39 +10,40 @@ import (
 
 // SearchResult 表示搜索结果。
 type SearchResult struct {
-	App       *store.App
-	Score     int // 匹配分数（越小越好）
+	App        *store.App
+	Score      int // 匹配分数（越小越好）
 	UsageCount int // 使用次数
 }
 
 // Search 在索引中搜索匹配查询的应用。
 // 返回按匹配精度和使用频次排序的结果。
-// 使用数据库查询（利用拼音索引）而非内存遍历。
 func (idx *Indexer) Search(query string) []SearchResult {
-	// 尝试从缓存获取
+	// 尝试从缓存获取（返回副本，避免调用方污染缓存）
 	idx.cacheMu.RLock()
 	if cached, ok := idx.cache[query]; ok {
 		idx.cacheMu.RUnlock()
-		return cached
+		result := make([]SearchResult, len(cached))
+		copy(result, cached)
+		return result
 	}
 	idx.cacheMu.RUnlock()
 
 	// 缓存未命中，执行搜索
 	results := idx.searchWithoutCache(query)
 
-	// 写入缓存（LRU 策略）
+	// 写入缓存（FIFO 淘汰策略，最多 maxCache 条）
 	idx.cacheMu.Lock()
-	// 如果缓存已满，移除最旧的条目
-	if len(idx.cache) >= idx.maxCache && len(idx.cacheKeys) > 0 {
-		oldestKey := idx.cacheKeys[0]
-		delete(idx.cache, oldestKey)
-		idx.cacheKeys = idx.cacheKeys[1:]
+	if len(idx.cache) >= idx.maxCache {
+		// 清空全部缓存（简单策略，避免维护淘汰顺序的复杂度）
+		idx.cache = make(map[string][]SearchResult)
 	}
 	idx.cache[query] = results
-	idx.cacheKeys = append(idx.cacheKeys, query)
 	idx.cacheMu.Unlock()
 
-	return results
+	// 返回副本
+	out := make([]SearchResult, len(results))
+	copy(out, results)
+	return out
 }
 
 // searchWithoutCache 使用数据库执行实际搜索。
@@ -57,21 +58,25 @@ func (idx *Indexer) searchWithoutCache(query string) []SearchResult {
 		return idx.allAppsByUsage()
 	}
 
-	// 使用数据库搜索（利用拼音索引）
+	// 使用数据库搜索（粗筛：前缀/包含匹配）
 	apps, err := idx.db.SearchApps(q, counts)
 	if err != nil {
-		// 数据库搜索失败时回退到内存搜索
+		// 数据库搜索失败时回退到内存搜索（全量 matchScore，支持子序列）
 		return idx.fallbackSearch(q, counts)
 	}
 
-	// 构建搜索结果
+	// 内存精排：使用 matchScore 重新评分（支持子序列匹配，如 "vsc"→"Visual Studio Code"）
+	// DB 只做粗筛，精确排序由 matchScore 完成，保证与回退路径行为一致
 	results := make([]SearchResult, 0, len(apps))
 	for _, app := range apps {
-		results = append(results, SearchResult{
-			App:        app,
-			Score:      matchScore(app, q),
-			UsageCount: counts[app.Path],
-		})
+		score := matchScore(app, q)
+		if score >= 0 { // 过滤掉 DB 粗筛命中但 matchScore 认为不匹配的项
+			results = append(results, SearchResult{
+				App:        app,
+				Score:      score,
+				UsageCount: counts[app.Path],
+			})
+		}
 	}
 
 	// 排序：先按匹配分数（精度），再按使用频次（降序）
@@ -82,36 +87,19 @@ func (idx *Indexer) searchWithoutCache(query string) []SearchResult {
 		return cmp.Compare(b.UsageCount, a.UsageCount)
 	})
 
-	// 没有匹配时，返回全部应用（按使用频次排序），避免列表高度跳动
-	if len(results) == 0 {
-		return idx.allAppsByUsage()
-	}
-
+	// 有查询但无匹配：返回空列表，让 UI 显示"未找到匹配的应用"
+	// 空查询已在上方处理（返回全部应用）
 	return results
 }
 
 // fallbackSearch 内存搜索回退方案。
+// 当数据库搜索失败时使用，全量遍历内存中的应用，使用 matchScore 评分。
 func (idx *Indexer) fallbackSearch(q string, counts map[string]int) []SearchResult {
-	return idx.fallbackSearchWithSettings(q, counts, false)
-}
-
-// fallbackSearchWithSettings 内存搜索回退方案（支持设置关键字）。
-func (idx *Indexer) fallbackSearchWithSettings(q string, counts map[string]int, includeSettings bool) []SearchResult {
 	idx.mu.RLock()
 	apps := idx.apps
 	idx.mu.RUnlock()
 
 	var results []SearchResult
-
-	// 如果是设置关键字，添加设置项
-	if includeSettings {
-		results = append(results, SearchResult{
-			App:        &store.App{Name: "⚙️ 设置", Path: "__settings__", ID: "settings"},
-			Score:      0,
-			UsageCount: 0,
-		})
-	}
-
 	for _, app := range apps {
 		score := matchScore(app, q)
 		if score >= 0 {
@@ -130,21 +118,23 @@ func (idx *Indexer) fallbackSearchWithSettings(q string, counts map[string]int, 
 		return cmp.Compare(b.UsageCount, a.UsageCount)
 	})
 
-	if len(results) == 0 {
-		return idx.allAppsByUsage()
-	}
-
+	// 无匹配时返回空列表，让 UI 显示"未找到匹配的应用"
 	return results
 }
 
 // allAppsByUsage 返回全部应用，按使用频次降序排序。
 func (idx *Indexer) allAppsByUsage() []SearchResult {
-	results := make([]SearchResult, 0, len(idx.apps))
-	for _, app := range idx.apps {
+	idx.mu.RLock()
+	apps := idx.apps
+	counts := idx.counts
+	idx.mu.RUnlock()
+
+	results := make([]SearchResult, 0, len(apps))
+	for _, app := range apps {
 		results = append(results, SearchResult{
 			App:        app,
 			Score:      999, // 最低优先级
-			UsageCount: idx.counts[app.Path],
+			UsageCount: counts[app.Path],
 		})
 	}
 	slices.SortStableFunc(results, func(a, b SearchResult) int {
@@ -157,9 +147,9 @@ func (idx *Indexer) allAppsByUsage() []SearchResult {
 // 返回 -1 表示不匹配。
 // 分数越小匹配越好：
 //   - 0: 名称前缀匹配
-//   - 1: 拼音首字母匹配
-//   - 2: 拼音全拼匹配
-//   - 3: 名称包含匹配
+//   - 1: 拼音首字母前缀匹配
+//   - 2: 拼音全拼前缀匹配
+//   - 3: 名称包含匹配 / 拼音包含匹配
 //   - 4: 子序列匹配（如 "vsc" 匹配 "Visual Studio Code"）
 func matchScore(app *store.App, q string) int {
 	name := strings.ToLower(app.Name)
@@ -207,6 +197,7 @@ func matchScore(app *store.App, q string) int {
 
 // isSubsequence 检查 q 是否是 s 的子序列。
 // 例如 "vsc" 是 "visual studio code" 的子序列。
+// 仅对 ASCII 查询有效（中文 rune 截断为 byte 会误匹配，已过滤）。
 func isSubsequence(s, q string) bool {
 	if q == "" {
 		return true
@@ -215,20 +206,12 @@ func isSubsequence(s, q string) bool {
 		return false
 	}
 
+	// 将 s 转为 []byte 以便逐字节比较（仅适用于 ASCII 查询）
 	qi := 0
-	for _, c := range s {
-		if qi < len(q) && byte(c) == q[qi] {
+	for i := 0; i < len(s) && qi < len(q); i++ {
+		if s[i] == q[qi] {
 			qi++
 		}
 	}
 	return qi == len(q)
-}
-
-// TopResults 返回前 N 个搜索结果。
-func (idx *Indexer) TopResults(query string, n int) []SearchResult {
-	results := idx.Search(query)
-	if len(results) > n {
-		return results[:n]
-	}
-	return results
 }

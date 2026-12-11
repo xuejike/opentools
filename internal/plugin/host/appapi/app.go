@@ -13,19 +13,19 @@ import (
 // AppManager 管理应用信息。
 type AppManager struct {
 	mu sync.RWMutex
-	
+
 	// 应用版本
 	version string
-	
+
 	// 语言
 	language string
-	
+
 	// 主题
 	theme string
-	
+
 	// 是否在前台
 	foreground bool
-	
+
 	// 事件监听器
 	listeners map[string][]func(interface{})
 }
@@ -58,7 +58,7 @@ func (m *AppManager) SetLanguage(lang string) {
 	m.mu.Lock()
 	m.language = lang
 	m.mu.Unlock()
-	
+
 	m.emit("language", lang)
 }
 
@@ -74,7 +74,7 @@ func (m *AppManager) SetTheme(theme string) {
 	m.mu.Lock()
 	m.theme = theme
 	m.mu.Unlock()
-	
+
 	m.emit("theme", theme)
 }
 
@@ -90,7 +90,7 @@ func (m *AppManager) SetForeground(fg bool) {
 	m.mu.Lock()
 	m.foreground = fg
 	m.mu.Unlock()
-	
+
 	event := "background"
 	if fg {
 		event = "foreground"
@@ -124,7 +124,7 @@ func (m *AppManager) NewID() string {
 func (m *AppManager) On(event string, callback func(interface{})) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	m.listeners[event] = append(m.listeners[event], callback)
 }
 
@@ -132,7 +132,7 @@ func (m *AppManager) On(event string, callback func(interface{})) {
 func (m *AppManager) Off(event string, callback func(interface{})) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	listeners := m.listeners[event]
 	for i, cb := range listeners {
 		// 简单比较函数指针
@@ -148,7 +148,7 @@ func (m *AppManager) emit(event string, data interface{}) {
 	m.mu.RLock()
 	listeners := m.listeners[event]
 	m.mu.RUnlock()
-	
+
 	for _, cb := range listeners {
 		go cb(data)
 	}
@@ -168,15 +168,15 @@ func (m *AppManager) Arch() string {
 func GenerateULID() string {
 	// 简化实现：时间戳 + 随机数
 	now := time.Now().UnixMilli()
-	
+
 	// 时间戳部分（10 字符）
 	timePart := encodeBase32(uint64(now), 10)
-	
+
 	// 随机部分（16 字符）
 	var randBytes [10]byte
 	rand.Read(randBytes[:])
 	randPart := encodeBase32Bytes(randBytes[:], 16)
-	
+
 	return timePart + randPart
 }
 
@@ -208,7 +208,7 @@ func ParseULID(ulid string) (time.Time, error) {
 	if len(ulid) != 26 {
 		return time.Time{}, errors.New("invalid ULID length")
 	}
-	
+
 	// 解析时间戳部分
 	timePart := ulid[:10]
 	var n uint64
@@ -219,6 +219,6 @@ func ParseULID(ulid string) (time.Time, error) {
 		}
 		n = n*32 + uint64(idx)
 	}
-	
+
 	return time.UnixMilli(int64(n)), nil
 }

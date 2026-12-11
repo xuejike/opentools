@@ -36,10 +36,9 @@ func (e *Engine) LoadBuiltinPlugins() {
 
 	// 将内置插件转换为 InstalledManifest 格式
 	var manifests []match.InstalledManifest
-	for i := range plugins {
-		p := &plugins[i]
+	for _, p := range plugins {
 		manifests = append(manifests, match.InstalledManifest{
-			Manifest:    p.Manifest,
+			Manifest:    p.Manifest(),
 			InstallTime: 0, // 内置插件没有安装时间
 		})
 	}
@@ -104,42 +103,6 @@ func (e *Engine) MatchPlugins(input match.TextInput) []match.MatchResult {
 	return e.cmdTable.MatchText(input, e.usageCounts)
 }
 
-// MatchPluginFiles 执行插件文件匹配。
-func (e *Engine) MatchPluginFiles(input match.FilesInput) []match.MatchResult {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
-	if e.cmdTable == nil {
-		return nil
-	}
-
-	return e.cmdTable.MatchFiles(input, e.usageCounts)
-}
-
-// MatchPluginImg 执行插件图片匹配。
-func (e *Engine) MatchPluginImg(input match.ImgInput) []match.MatchResult {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
-	if e.cmdTable == nil {
-		return nil
-	}
-
-	return e.cmdTable.MatchImg(input, e.usageCounts)
-}
-
-// MatchPluginWindow 执行插件窗口匹配。
-func (e *Engine) MatchPluginWindow(input match.WindowInput) []match.MatchResult {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
-	if e.cmdTable == nil {
-		return nil
-	}
-
-	return e.cmdTable.MatchWindow(input, e.usageCounts)
-}
-
 // UpdateCmdTable 更新指令表快照。
 // 安装、卸载时调用，整体替换。
 func (e *Engine) UpdateCmdTable(manifests []match.InstalledManifest) {
@@ -167,17 +130,6 @@ func (e *Engine) CmdTableLen() int {
 		return 0
 	}
 	return e.cmdTable.Len()
-}
-
-// Launch 启动应用并更新使用频次。
-func (e *Engine) Launch(app *store.App) error {
-	// 更新使用频次
-	if err := e.indexer.IncrementUsage(app.Path); err != nil {
-		return err
-	}
-
-	// TODO: 实际启动应用（M1 使用 MyGo 的 Shell.LaunchApp）
-	return nil
 }
 
 // Indexer 返回底层索引管理器。

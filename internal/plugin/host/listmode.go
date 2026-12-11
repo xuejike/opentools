@@ -15,7 +15,7 @@ type ListMode struct {
 // ListState 是单个插件的 list 模式状态。
 type ListState struct {
 	// 子输入框配置
-	SubInputEnabled bool
+	SubInputEnabled     bool
 	SubInputPlaceholder string
 
 	// 当前搜索结果
@@ -154,9 +154,9 @@ func (lm *ListMode) ClearState(pluginID string) {
 
 // ListActionEvent 是列表动作事件。
 type ListActionEvent struct {
-	Kind string      `json:"kind"` // "action"
-	Name string      `json:"name"` // "select", "alt-select", 或自定义动作名
-	Args []string    `json:"args"` // 参数，如 [id]
+	Kind string   `json:"kind"` // "action"
+	Name string   `json:"name"` // "select", "alt-select", 或自定义动作名
+	Args []string `json:"args"` // 参数，如 [id]
 }
 
 // NewSelectEvent 创建选择事件。

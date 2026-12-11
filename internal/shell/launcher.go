@@ -5,12 +5,14 @@ package shell
 import (
 	"bytes"
 	"embed"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/png"
-	"log"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,11 +23,16 @@ import (
 	"github.com/xuejike/opentools/internal/builtin"
 	"github.com/xuejike/opentools/internal/core"
 	_ "github.com/xuejike/opentools/internal/dslcomponents" // 注册自定义 DSL 组件（拖动等）
+	"github.com/xuejike/opentools/internal/eventbus"
 	"github.com/xuejike/opentools/internal/foreground"
 	"github.com/xuejike/opentools/internal/index"
+	"github.com/xuejike/opentools/internal/logx"
+	"github.com/xuejike/opentools/internal/plugin/manifest"
+	"github.com/xuejike/opentools/internal/pluginitem"
+	"github.com/xuejike/opentools/internal/pluginruntime"
+	"github.com/xuejike/opentools/internal/pluginsource"
 	"github.com/xuejike/opentools/internal/store"
 	"github.com/xuejike/opentools/internal/vm"
-	"github.com/xuejike/opentools/plugins/settings"
 )
 
 //go:embed ui
@@ -37,6 +44,7 @@ var defaultShortcuts = []string{"Alt+Space", "Alt+Shift+Space", "Ctrl+Space"}
 const (
 	panelWidth     = 680
 	compactHeight  = 64  // 初始/最小高度（仅搜索框）
+	maxPanelHeight = 900 // 面板最大高度上限
 	settingsWidth  = 900 // 设置界面（插件 UI 布局）宽度，对应设计稿
 	settingsHeight = 640 // 设置界面（插件 UI 布局）高度（含顶栏）
 	iconSize       = 28  // DIPs
@@ -48,19 +56,34 @@ type Launcher struct {
 	engine  *core.Engine
 	indexer *index.Indexer
 
-	// DSL 相关
-	panelDoc *dsl.Document
-	panelVM  *vm.LauncherVM
-	dm       *dsl.DisplayManager // 显示器管理器，处理跨 DPI 屏幕切换
-	host     *dsl.Host           // DSL Host，用于注册图标
+	// 插件管理服务
+	pluginMgr *pluginManager
 
-	// 设置界面
+	// wasm 插件运行时与事件总线（见 wasm_plugins.go）
+	rt  *pluginruntime.Runtime
+	bus *eventbus.EventBus
+
+	// DSL 相关
+	panelDoc     *dsl.Document
+	panelVM      *vm.LauncherVM
+	pluginListVM *vm.PluginListVM    // 插件列表模式 ViewModel
+	dm           *dsl.DisplayManager // 显示器管理器，处理跨 DPI 屏幕切换
+	host         *dsl.Host           // DSL Host，用于注册图标
+
+	// 插件界面（通用 DSL 插件文档，设置插件和其他 DSL 插件共用）
+	pluginDoc        *dsl.Document
 	settingsDoc      *dsl.Document
-	settingsVM       *settings.ViewModel
 	activeView       string // 当前内容区显示的插件视图模板名，空表示搜索面板
 	activePluginName string // 插件 UI 布局面包屑：插件名
 	activePluginIcon string // 插件 UI 布局面包屑：插件图标名
 	activeFeature    string // 插件 UI 布局面包屑：功能名
+	activePluginID   string // 启动器中正在运行的插件 ID
+
+	// 插件列表模式（快速激活 list 模式插件）
+	pluginListMode  bool              // 是否处于插件列表模式
+	pluginListItems []pluginitem.Item // 当前插件的数据项
+
+	detached detachedPlugin // 独立窗口中运行的插件（win 为 nil 表示没有）
 
 	tray     *mygo.Tray
 	shortcut string
@@ -79,6 +102,7 @@ type Launcher struct {
 	iconReq     chan iconRequest // 图标加载请求队列
 	iconPending map[string]bool  // 正在加载中的路径，避免重复请求
 	iconGen     uint64           // 窗口重建代号，丢弃过期的异步结果
+	iconCache   *iconCache       // 图标文件缓存（磁盘持久化，避免每次启动都 COM 提取）
 
 	// 异步搜索状态
 	searchMu    sync.Mutex
@@ -94,6 +118,12 @@ func NewLauncher(db *store.DB) *Launcher {
 	indexer := index.NewIndexer(db)
 	engine := core.NewEngine(indexer)
 
+	// 图标文件缓存（磁盘持久化，避免每次启动都调用 COM 提取）
+	var ic *iconCache
+	if dataDir, err := store.DataDir(); err == nil {
+		ic = newIconCache(filepath.Join(dataDir, "icon-cache"))
+	}
+
 	l := &Launcher{
 		db:          db,
 		engine:      engine,
@@ -102,19 +132,38 @@ func NewLauncher(db *store.DB) *Launcher {
 		iconHandles: make(map[string]string),
 		iconReq:     make(chan iconRequest, 256),
 		iconPending: make(map[string]bool),
+		iconCache:   ic,
 	}
+	// 初始化插件管理服务（传入 l，Launcher 实现 pluginManagerDeps 接口）
+	l.pluginMgr = newPluginManager(l)
 	// 启动单个图标加载 worker：串行提取避免并发 COM 调用冲击 Shell，
 	// 同时在后台完成，不阻塞 UI 线程。
 	go l.iconWorker()
 	return l
 }
 
+// DB 返回数据库实例（实现 pluginManagerDeps 接口）。
+func (l *Launcher) DB() *store.DB {
+	return l.db
+}
+
+// Loader 返回 wasm 插件加载器（实现 pluginManagerDeps 接口）。
+func (l *Launcher) Loader() *pluginsource.Loader {
+	if l.rt == nil {
+		return nil
+	}
+	return l.rt.Loader
+}
+
 // Ready 在 MyGo 就绪后调用，初始化面板和快捷键。
 func (l *Launcher) Ready() {
 	// 加载索引
 	if err := l.indexer.Load(); err != nil {
-		log.Printf("加载索引失败: %v", err)
+		logx.Errorf("加载索引失败: %v", err)
 	}
+
+	// 启动 wasm 插件运行时并登记插件（须先于 LoadBuiltinPlugins，关键字才会进入搜索）
+	l.initPluginRuntime()
 
 	// 加载内置插件（设置、同步设置等）
 	l.engine.LoadBuiltinPlugins()
@@ -122,11 +171,13 @@ func (l *Launcher) Ready() {
 	// 后台扫描应用并预加载图标
 	go func() {
 		if err := l.indexer.Scan(); err != nil {
-			log.Printf("扫描应用失败: %v", err)
+			logx.Errorf("扫描应用失败: %v", err)
 		}
 
-		// 预加载所有应用图标到缓存
-		l.preloadIcons()
+		// 预加载图标在 UI 线程执行（需访问 dm 和 iconsLoaded）
+		mygo.RunOnMain(func() {
+			l.preloadIcons()
+		})
 	}()
 
 	// 创建显示器管理器（处理跨 DPI 屏幕切换）
@@ -135,6 +186,9 @@ func (l *Launcher) Ready() {
 
 	// 注册全局快捷键
 	l.registerShortcut()
+
+	// 注册插件快速激活快捷键
+	l.registerPluginShortcuts()
 
 	// 创建托盘
 	l.setupTray()
@@ -148,6 +202,7 @@ func (l *Launcher) Ready() {
 
 // preloadIcons 预加载所有应用图标到缓存。
 // 只在第一次调用时执行，避免重复预加载。
+// 注意：本函数需在 UI 线程调用（访问 dm 和 iconsLoaded）。
 func (l *Launcher) preloadIcons() {
 	// 检查是否已预加载过
 	if l.iconsLoaded {
@@ -162,34 +217,23 @@ func (l *Launcher) preloadIcons() {
 	}
 	size := int(iconSize * scale)
 
-	log.Printf("预加载 %d 个应用图标...", len(apps))
+	logx.Infof("预加载 %d 个应用图标...", len(apps))
 
 	for _, app := range apps {
 		if app.Path == "" {
 			continue
 		}
-
-		// 检查是否已缓存
-		if _, ok := l.icons[app.Path]; ok {
-			continue
-		}
-		if l.iconPending[app.Path] {
-			continue
-		}
-
-		l.iconPending[app.Path] = true
+		// 只投递请求，不直接访问 icons/iconPending（UI 线程状态由 iconWorker 的 RunOnMain 管理）
 		req := iconRequest{
 			path: app.Path,
 			size: size,
 			gen:  l.iconGen,
 		}
-
 		select {
 		case l.iconReq <- req:
 			// 已入队
 		default:
-			// 队列满，等待一下重试
-			delete(l.iconPending, app.Path)
+			// 队列满，丢弃（下一帧渲染会重试）
 		}
 	}
 }
@@ -220,7 +264,7 @@ func (l *Launcher) createPanel(d mygo.Display) *mygo.Window {
 
 	// 锁定窗口宽度，允许高度根据内容自适应
 	w.SetMinimumSize(panelWidth, compactHeight)
-	w.SetMaximumSize(panelWidth, 800) // 高度上限防止内容过多
+	w.SetMaximumSize(panelWidth, maxPanelHeight) // 高度上限防止内容过多
 
 	// 面板关闭时隐藏而非销毁
 	w.OnClose(func(e *mygo.CloseEvent) {
@@ -250,7 +294,7 @@ func (l *Launcher) registerShortcut() {
 			l.shortcut = custom
 			return
 		} else {
-			log.Printf("自定义快捷键 %s 注册失败: %v", custom, err)
+			logx.Errorf("自定义快捷键 %s 注册失败: %v", custom, err)
 		}
 	}
 
@@ -260,16 +304,141 @@ func (l *Launcher) registerShortcut() {
 			l.shortcut = shortcut
 			return
 		} else {
-			log.Printf("快捷键 %s 已被占用: %v", shortcut, err)
+			logx.Warnf("快捷键 %s 已被占用: %v", shortcut, err)
 		}
 	}
 
 	// 所有快捷键都被占用，提示用户
-	log.Printf("警告: 无法注册全局快捷键，请在设置中配置")
+	logx.Warnf("警告: 无法注册全局快捷键，请在设置中配置")
+}
+
+// registerPluginShortcuts 注册插件的快速激活快捷键。
+func (l *Launcher) registerPluginShortcuts() {
+	for _, p := range builtin.List() {
+		manifest := p.Manifest()
+		if manifest.QuickActivate != nil && manifest.QuickActivate.Shortcut != "" {
+			shortcut := manifest.QuickActivate.Shortcut
+			pluginID := manifest.ID
+			feature := manifest.QuickActivate.Feature
+
+			if err := mygo.GlobalShortcut.Register(shortcut, func() {
+				l.quickActivatePlugin(pluginID, feature)
+			}); err != nil {
+				logx.Errorf("插件 %s 快捷键 %s 注册失败: %v", pluginID, shortcut, err)
+			} else {
+				logx.Infof("已注册插件 %s 快捷键 %s", pluginID, shortcut)
+			}
+		}
+	}
+}
+
+// quickActivatePlugin 快速激活插件。
+// 根据插件的 ui.mode 决定显示方式：
+// - dsl 模式：显示插件 UI 界面
+// - list 模式：使用内置列表 UI 显示插件的 Items() 数据
+func (l *Launcher) quickActivatePlugin(pluginID, featureCode string) {
+	plugin, ok := builtin.Get(pluginID)
+	if !ok {
+		logx.Warnf("插件 %s 未找到", pluginID)
+		return
+	}
+
+	m := plugin.Manifest()
+	// 找到对应的 feature
+	var targetFeature *manifest.Feature
+	for i := range m.Features {
+		if m.Features[i].Code == featureCode {
+			targetFeature = &m.Features[i]
+			break
+		}
+	}
+	if targetFeature == nil {
+		logx.Warnf("插件 %s 功能 %s 未找到", pluginID, featureCode)
+		return
+	}
+
+	// 确保 UI 已初始化
+	if l.panelDoc == nil {
+		if err := l.initUI(); err != nil {
+			logx.Errorf("初始化 UI 失败: %v", err)
+			return
+		}
+	}
+
+	// 显示面板
+	l.dm.Show()
+
+	// 根据 ui.mode 决定显示方式
+	if targetFeature.UI != nil && targetFeature.UI.Mode == "dsl" {
+		// dsl 模式：显示插件 UI
+		l.openPlugin(&store.App{
+			Name: m.Name,
+			Path: "plugin://" + pluginID + "/" + featureCode,
+		})
+	} else {
+		// list 模式或无 UI：使用内置列表 UI 显示插件数据
+		items := plugin.Items()
+		l.showPluginListView(m.Name, "clipboard", targetFeature.Explain, items)
+	}
+}
+
+// filterPluginItems 过滤插件列表数据（搜索时调用）。
+// 使用 PluginListVM 的过滤结果，保证与渲染一致。
+func (l *Launcher) filterPluginItems(query string) []index.SearchResult {
+	if !l.pluginListMode || l.pluginListItems == nil {
+		return nil
+	}
+
+	// 更新 VM 的查询词，触发重新过滤
+	if l.pluginListVM != nil {
+		l.pluginListVM.Query = query
+	}
+
+	results := make([]index.SearchResult, 0)
+
+	// 使用 VM 的过滤结果（保证与渲染一致）
+	if l.pluginListVM != nil {
+		filteredItems := l.pluginListVM.GetFilteredItems()
+		for i, fi := range filteredItems {
+			results = append(results, index.SearchResult{
+				App: &store.App{
+					Name: fi.Item.Title,
+					// 使用原始索引，避免 open 时错位
+					Path: fmt.Sprintf("plugin-item://plugin/%d", fi.OriginalIndex),
+				},
+				Score: i,
+			})
+		}
+	} else {
+		// 回退：VM 未初始化时使用原始过滤逻辑
+		query = strings.ToLower(strings.TrimSpace(query))
+		for i, item := range l.pluginListItems {
+			if query == "" || strings.Contains(strings.ToLower(item.Title), query) {
+				results = append(results, index.SearchResult{
+					App: &store.App{
+						Name: item.Title,
+						Path: fmt.Sprintf("plugin-item://plugin/%d", i),
+					},
+					Score: i,
+				})
+			}
+		}
+	}
+
+	return results
 }
 
 // Show 显示面板（使用 DisplayManager 处理跨屏）。
 func (l *Launcher) Show() {
+	// Ready 完成前 dm 为 nil，直接返回避免 panic
+	if l.dm == nil {
+		return
+	}
+
+	// 退出插件列表模式
+	l.pluginListMode = false
+	l.pluginListItems = nil
+
 	// 重置状态
 	l.resetPluginLayout()
 	l.query = ""
@@ -293,6 +462,9 @@ func (l *Launcher) Show() {
 
 // toggle 切换面板显示/隐藏。
 func (l *Launcher) toggle() {
+	if l.dm == nil {
+		return
+	}
 	l.dm.Toggle()
 }
 
@@ -301,7 +473,7 @@ func (l *Launcher) view(c *ui.Context) {
 	// 首次调用时初始化 DSL 文档
 	if l.panelDoc == nil {
 		if err := l.initUI(); err != nil {
-			log.Printf("初始化 UI 失败: %v", err)
+			logx.Errorf("初始化 UI 失败: %v", err)
 			return
 		}
 	}
@@ -320,7 +492,7 @@ func (l *Launcher) view(c *ui.Context) {
 	}
 
 	// 按当前布局渲染：插件 UI 布局 / 默认布局
-	if l.activeView != "" && l.settingsDoc != nil {
+	if l.activeView != "" {
 		l.renderPluginLayout(c)
 		return
 	}
@@ -340,17 +512,26 @@ func (l *Launcher) renderDefaultLayout(c *ui.Context) {
 // renderPluginLayout 插件 UI 布局：顶部面包屑胶囊（插件名 / 功能名 ×），
 // 下方为可滚动的插件内容区；窗口尺寸在进入时按插件设置。
 func (l *Launcher) renderPluginLayout(c *ui.Context) {
-	if l.settingsVM != nil {
-		l.settingsVM.ApplyTheme(c)
-	}
-	// Esc 退出插件页面返回默认布局：必须注册为窗口级快捷键，
-	// 否则未处理的 Esc 会触发 Panel 窗口自动关闭
-	c.OnWindowShortcut(0, ui.KeyEscape, l.closePluginView)
+	// Esc 退出到后台（返回搜索面板）：必须注册为窗口级快捷键，
+	// 否则未处理的 Esc 会触发 Panel 窗口自动关闭；Ctrl+D 分离为独立窗口
+	c.OnWindowShortcut(0, ui.KeyEscape, l.exitPluginToBackground)
+	c.OnWindowShortcut(ui.Ctrl, ui.KeyD, l.detachPlugin)
 	ui.Column(c).Fill().Children(func() {
-		l.panelDoc.Render(c, "plugin-header")
-		// 插件内容区占满剩余空间，滚动由插件模板自行处理（如设置页的左右分栏）
+		// 顶栏：面包屑胶囊（DSL）+ 右上角「⋮」菜单
+		ui.Row(c).AlignItems(ui.Center).Padding(0, 16, 0, 0).DragWindow().Children(func() {
+			ui.Row(c).Grow(1).Children(func() { l.panelDoc.Render(c, "plugin-header") })
+			l.renderPluginMenu(c)
+		})
+		// 插件内容区占满剩余空间
 		ui.Column(c).Grow(1).Children(func() {
-			l.settingsDoc.Render(c, l.activeView)
+			// 根据 activeView 渲染不同的模板
+			if l.activeView == "plugin-list" {
+				// 内置列表模式
+				l.panelDoc.Render(c, "plugin-list")
+			} else if l.pluginDoc != nil {
+				// DSL 插件模式
+				l.pluginDoc.Render(c, l.activeView)
+			}
 		})
 	})
 }
@@ -382,14 +563,19 @@ func (l *Launcher) initUI() error {
 		ActivePlugin:     func() string { return l.activePluginName },
 		ActivePluginIcon: func() string { return l.activePluginIcon },
 		ActiveFeature: func() string {
-			// 设置页面包屑第二段跟随左侧导航
-			if l.activeView == "settings" && l.settingsVM != nil {
-				return l.settingsVM.SectionName()
-			}
-			return l.activeFeature
+			return l.pluginFeatureName(l.activeView)
 		},
-		ClosePlugin: l.closePluginView,
+		ClosePlugin: l.exitPluginToBackground,
 	})
+
+	// 创建插件列表 ViewModel（初始为空，showPluginListView 时填充数据）
+	l.pluginListVM = vm.NewPluginListVM(
+		"", "", "", nil,
+		func() { l.exitPluginToBackground() },
+		func(i int) { l.choose(i) },
+		func() { l.open() },
+		func(q string) { l.scheduleSearch(q) },
+	)
 
 	// 创建 Host 并注册图标
 	l.host = dsl.NewHost()
@@ -397,10 +583,11 @@ func (l *Launcher) initUI() error {
 	registerBuiltinIcons(l.host)
 
 	// 加载 DSL 文档
-	doc, err := dsl.Load(uiFS, []string{"ui/panel.mgv"},
+	doc, err := dsl.Load(uiFS, []string{"ui/panel.mgv", "ui/plugin-list.mgv"},
 		dsl.WithHost(l.host),
 		dsl.WithViewModel("panel", l.panelVM),
 		dsl.WithViewModel("plugin-header", l.panelVM),
+		dsl.WithViewModel("plugin-list", l.pluginListVM),
 		dsl.WithProvide(l),
 		// 动作线程安全提交 + 动作结束后自动请求重绘。
 		// 不接这两项时，方向键等动作不会触发重绘，选中高亮只能等光标闪烁
@@ -417,45 +604,65 @@ func (l *Launcher) initUI() error {
 	}
 	l.panelDoc = doc
 
-	// 加载设置插件界面
-	if err := l.initSettingsUI(); err != nil {
-		log.Printf("初始化设置界面失败: %v", err)
-	}
-
+	// 设置插件界面在首次打开时才加载（见 ensurePluginUI）
 	return nil
 }
 
-// initSettingsUI 初始化设置插件的 DSL 文档和 ViewModel。
-func (l *Launcher) initSettingsUI() error {
-	// 创建设置 ViewModel
-	l.settingsVM = builtin.NewSettingsViewModel(l.db)
-	l.settingsVM.OnClose = l.closePluginView
+// ensurePluginUI 按需加载指定 DSL 插件的文档和 ViewModel（首次打开时调用，需在 UI 线程）。
+func (l *Launcher) ensurePluginUI(pluginID string) bool {
+	if l.pluginDoc != nil && l.activePluginID == pluginID {
+		return true
+	}
+	// 如果已加载其他插件，先释放
+	if l.pluginDoc != nil && l.activePluginID != pluginID {
+		l.pluginDoc = nil
+	}
+	if err := l.initPluginUI(pluginID); err != nil {
+		logx.Errorf("初始化插件界面失败 (%s): %v", pluginID, err)
+		return false
+	}
+	return true
+}
 
+// ensureSettingsUI 按需加载设置插件的 DSL 文档和根 ViewModel（向后兼容）。
+func (l *Launcher) ensureSettingsUI() bool {
+	return l.ensurePluginUI(settingsPluginID)
+}
+
+// initPluginUI 通用插件界面初始化：根据插件 ID 加载对应的 DSL 文档和 ViewModel。
+func (l *Launcher) initPluginUI(pluginID string) error {
+	// 通用 DSL 插件加载
+	plugin, ok := builtin.Get(pluginID)
+	if !ok {
+		return fmt.Errorf("插件 %s 未找到", pluginID)
+	}
+
+	m := plugin.Manifest()
 	// 获取插件文件系统（包含 templates 目录）
-	pluginFS := builtin.GetPluginFS()
+	pluginFS := plugin.Templates()
 
-	// 加载设置 DSL 文档：入口模板 + 布局组件 + 各 tab 组件（<settings:xxx> 模板组件）。
-	// 根 ViewModel 绑定 settings 视图（导航），各 tab 组件绑定各自的功能 ViewModel。
+	// 加载 DSL 文档：入口模板 + 布局组件 + 各功能模板。
 	opts := []dsl.LoadOption{
-		dsl.WithNamespace(settings.Namespace),
+		dsl.WithNamespace(plugin.Namespace()),
 		dsl.WithHost(l.host),
-		dsl.WithViewModel("settings", l.settingsVM),
 		dsl.WithProvide(l),
 		dsl.WithRunOnMain(mygo.RunOnMain),
-		dsl.WithRefresh(func() {
-			if w := l.dm.CurrentWindow(); w != nil {
-				w.Invalidate()
-			}
-		}),
+		dsl.WithRefresh(l.invalidatePluginHost),
 	}
-	for comp, cvm := range l.settingsVM.ComponentViewModels() {
-		opts = append(opts, dsl.WithComponentViewModel(comp, cvm))
+	if resolverOpts, isWasm := l.wasmResolverOptions(plugin); isWasm {
+		// wasm 插件：状态在插件内，经 Resolver 提供给模板
+		opts = append(opts, resolverOpts...)
+	} else if viewModel := plugin.NewViewModel(l.db); viewModel != nil && m.UI != nil {
+		// Go 内置插件：把 ViewModel 绑定到同名视图
+		opts = append(opts, dsl.WithViewModel(m.UI.View, viewModel))
 	}
-	doc, err := dsl.Load(pluginFS, settings.TemplateFiles(), opts...)
+
+	doc, err := dsl.Load(pluginFS, builtin.TemplateFiles(plugin), opts...)
 	if err != nil {
 		return err
 	}
-	l.settingsDoc = doc
+	l.pluginDoc = doc
+	l.activePluginID = pluginID
 
 	return nil
 }
@@ -519,15 +726,38 @@ func (l *Launcher) choose(i int) {
 func (l *Launcher) open() {
 	// 在 UI 线程读取选中项并隐藏面板（避免与搜索写入/渲染读竞争）
 	var app *store.App
+	var pluginItemIndex int = -1
 	mygo.RunOnMain(func() {
 		if l.chosen >= 0 && l.chosen < len(l.results) {
 			app = l.results[l.chosen].App
 		}
-		// 插件在启动器内容区打开，不隐藏窗口；普通应用启动前隐藏
-		if app == nil || !strings.HasPrefix(app.Path, "plugin://") {
+		// 插件列表模式：不隐藏窗口，记录插件项索引
+		if l.pluginListMode && app != nil && strings.HasPrefix(app.Path, "plugin-item://") {
+			// 从路径解析索引：plugin-item://pluginName/0
+			// 使用 SplitN 确保即使 pluginName 包含 "/" 也能正确解析最后的索引
+			trimmed := strings.TrimPrefix(app.Path, "plugin-item://")
+			if idx := strings.LastIndex(trimmed, "/"); idx >= 0 {
+				if n, err := strconv.Atoi(trimmed[idx+1:]); err == nil {
+					pluginItemIndex = n
+				}
+			}
+		} else if app == nil || !strings.HasPrefix(app.Path, "plugin://") {
+			// 普通应用：启动前隐藏窗口
 			l.dm.Hide()
 		}
 	})
+
+	// 插件列表模式：执行插件项的 OnSelect 回调
+	if pluginItemIndex >= 0 && pluginItemIndex < len(l.pluginListItems) {
+		item := l.pluginListItems[pluginItemIndex]
+		if item.OnSelect != nil {
+			item.OnSelect()
+		}
+		// 退出插件列表模式
+		l.exitPluginListMode()
+		return
+	}
+
 	if app == nil {
 		return
 	}
@@ -544,66 +774,163 @@ func (l *Launcher) open() {
 		Name: app.Name,
 		ID:   app.ID,
 	}); err != nil {
-		log.Printf("启动应用失败: %v", err)
+		logx.Errorf("启动应用失败: %v", err)
 		return
 	}
 
 	// 更新使用频次
 	if err := l.indexer.IncrementUsage(app.Path); err != nil {
-		log.Printf("更新使用频次失败: %v", err)
+		logx.Errorf("更新使用频次失败: %v", err)
 	}
 }
 
-// openPlugin 打开插件界面。
+// openPlugin 打开插件界面（通用逻辑）。
+// 根据插件 manifest 中的 ui.mode 决定显示方式：
+// - dsl 模式：加载插件 DSL 模板并显示
+// - list 模式：使用内置列表 UI 显示插件的 Items() 数据
 func (l *Launcher) openPlugin(app *store.App) {
 	// 解析插件路径：plugin://pluginID/featureCode
+	// 使用 SplitN 保留 featureCode 中可能包含的 "/"
 	path := strings.TrimPrefix(app.Path, "plugin://")
-	parts := strings.Split(path, "/")
-	if len(parts) < 2 {
-		log.Printf("无效的插件路径: %s", app.Path)
+	parts := strings.SplitN(path, "/", 2)
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		logx.Warnf("无效的插件路径: %s", app.Path)
 		return
 	}
 
 	pluginID := parts[0]
 	featureCode := parts[1]
 
-	log.Printf("打开插件: %s/%s", pluginID, featureCode)
+	logx.Infof("打开插件: %s/%s", pluginID, featureCode)
 
-	// 根据插件 ID 和功能代码打开对应的界面
-	if pluginID == "com.opentools.settings" {
-		switch featureCode {
-		case "settings":
-			l.showSettingsView()
-		case "sync-settings":
-			l.showSyncView()
-		default:
-			log.Printf("未知的设置功能: %s", featureCode)
+	// 查找插件
+	plugin, ok := builtin.Get(pluginID)
+	if !ok {
+		logx.Warnf("插件 %s 未找到", pluginID)
+		return
+	}
+
+	m := plugin.Manifest()
+
+	// 查找对应的 feature
+	var targetFeature *manifest.Feature
+	for i := range m.Features {
+		if m.Features[i].Code == featureCode {
+			targetFeature = &m.Features[i]
+			break
 		}
+	}
+	if targetFeature == nil {
+		logx.Warnf("插件 %s 功能 %s 未找到", pluginID, featureCode)
+		return
+	}
+
+	// 确定 UI 模式：优先使用 feature 级别的 ui 配置，否则使用插件级别的
+	uiConfig := targetFeature.UI
+	if uiConfig == nil {
+		uiConfig = m.UI
+	}
+
+	// 获取插件图标名
+	pluginIcon := m.Logo
+	if pluginIcon == "" {
+		// 从 pluginManager 获取图标
+		icon, _, _ := l.pluginMgr.getIconInfo(pluginID)
+		pluginIcon = icon
+	}
+
+	// 根据 ui.mode 决定显示方式
+	if uiConfig != nil && uiConfig.Mode == "dsl" {
+		// DSL 模式：加载插件 DSL 模板并显示
+		l.openDSLPlugin(pluginID, featureCode, m.Name, pluginIcon, targetFeature.Explain, uiConfig)
+	} else if uiConfig != nil && uiConfig.Mode == "list" {
+		// List 模式：使用内置列表 UI 显示插件数据
+		items := plugin.Items()
+		l.showPluginListView(m.Name, pluginIcon, targetFeature.Explain, items)
 	} else {
-		log.Printf("未知的插件: %s", pluginID)
+		// 无 UI 或 mode 为 none：尝试 list 模式
+		items := plugin.Items()
+		if len(items) > 0 {
+			l.showPluginListView(m.Name, pluginIcon, targetFeature.Explain, items)
+		} else {
+			logx.Warnf("插件 %s 功能 %s 无可用的 UI 模式", pluginID, featureCode)
+		}
 	}
 }
 
-// showSettingsView 在启动器内容区显示设置界面（插件 UI 布局）。
-func (l *Launcher) showSettingsView() { l.openSettingsSection(settings.SectionGeneral) }
+// openDSLPlugin 打开 DSL 模式的插件界面。
+func (l *Launcher) openDSLPlugin(pluginID, featureCode, pluginName, pluginIcon, feature string, uiConfig *manifest.UI) {
+	// wasm 插件：先让插件初始化并提交首批状态（可能等待实例加载），再进入 UI 线程渲染。
+	// 本函数运行在工作线程，不会阻塞界面。
+	// 等待插件提交首批状态可能需要实例加载，放到后台，调用方可能在 UI 线程
+	go func() {
+		l.notifyPluginOpen(pluginID, featureCode)
+		l.showDSLPlugin(pluginID, pluginName, pluginIcon, feature, uiConfig)
+	}()
+}
 
-// showSyncView 在启动器内容区显示设置界面的「同步」页。
-func (l *Launcher) showSyncView() { l.openSettingsSection(settings.SectionSync) }
-
-// openSettingsSection 打开设置界面并定位到指定导航项。
-func (l *Launcher) openSettingsSection(section string) {
+// showDSLPlugin 在 UI 线程加载并显示插件界面（openDSLPlugin 的后半段）。
+func (l *Launcher) showDSLPlugin(pluginID, pluginName, pluginIcon, feature string, uiConfig *manifest.UI) {
 	mygo.RunOnMain(func() {
-		if l.settingsVM != nil {
-			l.settingsVM.Nav(section)
+		// 按需加载插件 UI
+		if !l.ensurePluginUI(pluginID) {
+			return
 		}
+
+		// 设置插件为当前活动插件
+		l.activePluginID = pluginID
+
+		// 从 uiConfig 获取视图名和尺寸，缺省使用默认值
+		view := ""
+		width := settingsWidth
+		height := settingsHeight
+		if uiConfig != nil {
+			view = uiConfig.View
+			if uiConfig.Width > 0 {
+				width = uiConfig.Width
+			}
+			if uiConfig.Height > 0 {
+				height = uiConfig.Height
+			}
+		}
+
+		// 检查是否应自动分离为独立窗口
+		if l.detached.win != nil || l.pluginOpt(pluginID, pluginOptAutoDetach) {
+			meta := detachedPlugin{
+				pluginID: pluginID,
+				name:     pluginName,
+				icon:     pluginIcon,
+				view:     view,
+				width:    width,
+				height:   height,
+			}
+			l.dm.Hide()
+			l.openDetachedWindow(meta)
+			l.invalidatePluginHost()
+			return
+		}
+
+		// 在启动器内容区显示插件
+		l.showPluginView(view, pluginName, pluginIcon, feature, width, height)
 	})
-	l.showPluginView("settings", "设置", "settings", "", settingsWidth, settingsHeight)
+}
+
+// showSettingsView 在启动器内容区显示设置界面（插件 UI 布局）。
+// 通过通用插件加载流程打开设置插件。
+func (l *Launcher) showSettingsView() {
+	l.openDSLPlugin(settingsPluginID, "settings", "设置", "settings", "打开设置界面", nil)
+}
+
+// showSyncView 在启动器内容区显示设置界面的「同步」页：
+// 以 sync-settings 功能打开设置插件，由插件自己定位到同步页。
+func (l *Launcher) showSyncView() {
+	l.openDSLPlugin(settingsPluginID, "sync-settings", "设置", "settings", "同步设置", nil)
 }
 
 // showPluginView 切换为插件 UI 布局，内容区渲染指定插件模板，窗口调整为 width x height（保持水平居中）。
 func (l *Launcher) showPluginView(view, pluginName, pluginIcon, feature string, width, height int) {
-	if l.settingsDoc == nil {
-		log.Printf("设置界面未初始化")
+	if l.pluginDoc == nil {
+		logx.Warnf("插件界面未初始化")
 		return
 	}
 	mygo.RunOnMain(func() {
@@ -620,8 +947,45 @@ func (l *Launcher) showPluginView(view, pluginName, pluginIcon, feature string, 
 			l.resizeCentered(w, width, height)
 			w.Invalidate()
 		} else {
-			log.Printf("插件布局：当前无窗口，跳过尺寸调整")
+			logx.Infof("插件布局：当前无窗口，跳过尺寸调整")
 		}
+	})
+}
+
+// showPluginListView 显示插件列表模式 UI（内置）。
+func (l *Launcher) showPluginListView(pluginName, pluginIcon, feature string, items []pluginitem.Item) {
+	mygo.RunOnMain(func() {
+		// 设置插件列表模式状态
+		l.pluginListMode = true
+		l.pluginListItems = items
+		l.activePluginName = pluginName
+		l.activePluginIcon = pluginIcon
+		l.activeFeature = feature
+		l.activeView = "plugin-list" // 使用内置列表模板
+		l.query = ""
+		l.chosen = 0
+
+		// 更新 PluginListVM 数据
+		if l.pluginListVM != nil {
+			l.pluginListVM.PluginName = pluginName
+			l.pluginListVM.PluginIcon = pluginIcon
+			l.pluginListVM.FeatureName = feature
+			l.pluginListVM.SetItems(items)
+			l.pluginListVM.Query = ""
+		}
+
+		// 显示面板
+		l.dm.Show()
+
+		// 调整窗口尺寸
+		if w := l.dm.CurrentWindow(); w != nil {
+			l.panelDoc.CancelAnimations("panel")
+			l.resizeCentered(w, panelWidth, 500)
+			w.Invalidate()
+		}
+
+		// 聚焦输入框
+		l.input.Focus()
 	})
 }
 
@@ -636,7 +1000,11 @@ func (l *Launcher) closePluginView() {
 // resetPluginLayout 清除插件布局状态并把窗口宽度恢复为默认布局（需在 UI 线程调用）。
 func (l *Launcher) resetPluginLayout() {
 	wasPlugin := l.activeView != ""
+	if l.activePluginID != "" {
+		l.notifyPluginClose(l.activePluginID)
+	}
 	l.activeView = ""
+	l.activePluginID = ""
 	l.activePluginName = ""
 	l.activePluginIcon = ""
 	l.activeFeature = ""
@@ -647,22 +1015,34 @@ func (l *Launcher) resetPluginLayout() {
 	}
 }
 
+// exitPluginListMode 退出插件列表模式。
+func (l *Launcher) exitPluginListMode() {
+	mygo.RunOnMain(func() {
+		l.pluginListMode = false
+		l.pluginListItems = nil
+		l.query = ""
+		l.results = nil
+		l.chosen = 0
+		// 隐藏面板
+		l.dm.Hide()
+	})
+}
+
 // resizeCentered 调整窗口内容尺寸并保持水平中心不变（需在 UI 线程调用）。
 func (l *Launcher) resizeCentered(w *mygo.Window, width, height int) {
 	b := w.Bounds()
 	cw, _ := w.ContentSize()
-	w.SetMinimumSize(min(width, panelWidth), compactHeight)
-	w.SetMaximumSize(max(width, panelWidth), 900)
+	// 直接设置最终尺寸限制，无需先放宽再收紧
+	w.SetMinimumSize(width, compactHeight)
+	w.SetMaximumSize(width, maxPanelHeight)
 	w.SetContentSize(width, height)
+	// 宽度变化时保持水平居中
 	if cw != width {
 		nb := w.Bounds()
 		nb.X = b.X + (b.Width-nb.Width)/2
 		nb.Y = b.Y
 		w.SetBounds(nb)
 	}
-	// 尺寸限制收紧到当前宽度，避免默认布局被拉宽
-	w.SetMinimumSize(width, compactHeight)
-	w.SetMaximumSize(width, 900)
 }
 func (l *Launcher) hide() {
 	l.dm.Hide()
@@ -688,13 +1068,26 @@ func (l *Launcher) scheduleSearch(query string) {
 	l.searchMu.Unlock()
 
 	// 空查询也显示全部应用（按使用频次排序）
-	l.loading = true
+	// loading 标志在 UI 线程设置，避免跨线程竞争
+	mygo.RunOnMain(func() {
+		l.loading = true
+		if w := l.dm.CurrentWindow(); w != nil {
+			w.Invalidate()
+		}
+	})
 
 	// debounce 16ms
 	l.searchMu.Lock()
 	l.searchTimer = time.AfterFunc(16*time.Millisecond, func() {
-		// 在后台 goroutine 执行搜索
-		items := l.engine.Match(query)
+		var items []index.SearchResult
+
+		// 插件列表模式：过滤插件数据
+		if l.pluginListMode {
+			items = l.filterPluginItems(query)
+		} else {
+			// 正常模式：搜索应用和插件功能
+			items = l.engine.Match(query)
+		}
 
 		// 检查是否已被取消
 		l.searchMu.Lock()
@@ -764,14 +1157,30 @@ type iconRequest struct {
 
 // iconWorker 串行提取图标（避免并发 COM 调用冲击 Shell），
 // 完成后提交到主线程注册位图并请求重绘。
+// 优先从文件缓存读取，未命中时才调用 COM 提取并写入缓存。
 func (l *Launcher) iconWorker() {
 	initCOM()
 	defer uninitCOM()
 	for req := range l.iconReq {
 		var bitmap *ui.Bitmap
-		if data, err := mygo.Shell.FileIcon(req.path, req.size); err == nil {
-			bitmap, _ = ui.DecodeBitmap(data)
+		var rawData []byte
+
+		// 1. 先查文件缓存（磁盘持久化，避免每次启动都 COM 提取）
+		if data := l.iconCache.get(req.path, req.size); data != nil {
+			rawData = data
+		} else {
+			// 2. 缓存未命中，COM 提取
+			if data, err := mygo.Shell.FileIcon(req.path, req.size); err == nil {
+				rawData = data
+				// 3. 写入文件缓存
+				l.iconCache.put(req.path, req.size, data)
+			}
 		}
+
+		if rawData != nil {
+			bitmap, _ = ui.DecodeBitmap(rawData)
+		}
+
 		// 提交到主线程：检查窗口代号，过期则丢弃（窗口已重建，缓存已清空）
 		mygo.RunOnMain(func() {
 			if req.gen != l.iconGen {
@@ -812,7 +1221,7 @@ func (l *Launcher) setupTray() {
 		ToolTip:        "openTools",
 	})
 	if err != nil {
-		log.Printf("创建托盘图标失败: %v", err)
+		logx.Errorf("创建托盘图标失败: %v", err)
 		return
 	}
 
@@ -822,7 +1231,7 @@ func (l *Launcher) setupTray() {
 		{Label: "开机自启", Type: mygo.MenuItemCheckbox, ID: "login", Checked: mygo.App.OpenAtLogin(),
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) {
 				if err := mygo.App.SetOpenAtLogin(it.Checked); err != nil {
-					log.Printf("设置开机自启失败: %v", err)
+					logx.Errorf("设置开机自启失败: %v", err)
 				}
 			}},
 		mygo.Separator(),
@@ -832,6 +1241,7 @@ func (l *Launcher) setupTray() {
 
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		l.quitting = true
+		l.closePluginRuntime()
 		l.tray.Destroy()
 	})
 }

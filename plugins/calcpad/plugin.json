@@ -1,0 +1,29 @@
+{
+  "id": "com.opentools.calcpad",
+  "name": "计算稿纸",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "plugin.wasm",
+  "memoryMB": 32,
+  "features": [
+    {
+      "code": "calc-pad",
+      "explain": "逐行计算的稿纸，支持变量与百分比",
+      "cmds": [
+        { "type": "keyword", "match": "calc", "label": "计算稿纸" },
+        { "type": "keyword", "match": "计算", "label": "计算稿纸" },
+        { "type": "keyword", "match": "稿纸", "label": "计算稿纸" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/sheet.mgv"],
+        "view": "calcpad",
+        "state": ["text", "sheetName", "sheets", "rows", "rowCount"],
+        "actions": ["newSheet", "selectSheet", "deleteSheet", "copyResult"]
+      }
+    }
+  ],
+  "permissions": ["db", "clipboard.write"],
+  "sync": { "kv": ["sheets"] },
+  "logo": "calculator"
+}

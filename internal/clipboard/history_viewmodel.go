@@ -11,25 +11,25 @@ import (
 type HistoryViewModel struct {
 	// 搜索文本
 	SearchText string
-	
+
 	// 当前页
 	CurrentPage int
-	
+
 	// 每页大小
 	PageSize int
-	
+
 	// 多选模式
 	MultiSelect bool
-	
+
 	// 选中的项目
 	SelectedIDs map[string]bool
-	
+
 	// 标签编辑模式
 	EditingTags bool
-	
+
 	// 标签草稿
 	TagDraft string
-	
+
 	// 内部状态
 	store *Store
 }
@@ -64,9 +64,9 @@ func (vm *HistoryViewModel) filteredItems() []*Item {
 	if vm.store == nil {
 		return nil
 	}
-	
+
 	items := vm.store.GetAll()
-	
+
 	// 搜索过滤
 	if vm.SearchText != "" {
 		query := strings.ToLower(vm.SearchText)
@@ -78,7 +78,7 @@ func (vm *HistoryViewModel) filteredItems() []*Item {
 		}
 		items = filtered
 	}
-	
+
 	return items
 }
 
@@ -87,14 +87,14 @@ func (vm *HistoryViewModel) pageItems() []*Item {
 	items := vm.filteredItems()
 	start := vm.CurrentPage * vm.PageSize
 	end := start + vm.PageSize
-	
+
 	if start >= len(items) {
 		return nil
 	}
 	if end > len(items) {
 		end = len(items)
 	}
-	
+
 	return items[start:end]
 }
 
@@ -122,7 +122,7 @@ func (vm *HistoryViewModel) ItemIcon(i int) string {
 	if i < 0 || i >= len(items) {
 		return "file"
 	}
-	
+
 	switch items[i].Type {
 	case ItemTypeText:
 		return "file-text"
@@ -141,9 +141,9 @@ func (vm *HistoryViewModel) ItemPreview(i int) string {
 	if i < 0 || i >= len(items) {
 		return ""
 	}
-	
+
 	item := items[i]
-	
+
 	switch item.Type {
 	case ItemTypeText:
 		// 截取前 100 个字符
@@ -169,11 +169,11 @@ func (vm *HistoryViewModel) ItemTime(i int) string {
 	if i < 0 || i >= len(items) {
 		return ""
 	}
-	
+
 	item := items[i]
 	now := time.Now()
 	diff := now.Sub(item.Timestamp)
-	
+
 	if diff < time.Minute {
 		return "刚刚"
 	} else if diff < time.Hour {
@@ -210,7 +210,7 @@ func (vm *HistoryViewModel) SelectItem(i int) {
 	if id == "" {
 		return
 	}
-	
+
 	if vm.MultiSelect {
 		vm.SelectedIDs[id] = !vm.SelectedIDs[id]
 		if !vm.SelectedIDs[id] {
@@ -300,20 +300,20 @@ func (vm *HistoryViewModel) PasteItem(i int) error {
 	if id == "" {
 		return fmt.Errorf("invalid item index")
 	}
-	
+
 	if vm.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	
+
 	item, err := vm.store.Get(id)
 	if err != nil {
 		return err
 	}
-	
+
 	// 更新访问次数
 	item.AccessCount++
 	item.LastAccess = time.Now()
-	
+
 	// TODO: 实际粘贴到剪贴板
 	return nil
 }
@@ -323,21 +323,21 @@ func (vm *HistoryViewModel) PasteSelected() error {
 	if vm.SelectedCount() == 0 {
 		return fmt.Errorf("no items selected")
 	}
-	
+
 	// 粘贴第一个选中的项目
 	for id := range vm.SelectedIDs {
 		item, err := vm.store.Get(id)
 		if err != nil {
 			continue
 		}
-		
+
 		item.AccessCount++
 		item.LastAccess = time.Now()
-		
+
 		// TODO: 实际粘贴到剪贴板
 		break
 	}
-	
+
 	return nil
 }
 
@@ -347,11 +347,11 @@ func (vm *HistoryViewModel) DeleteItem(i int) error {
 	if id == "" {
 		return fmt.Errorf("invalid item index")
 	}
-	
+
 	if vm.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	
+
 	return vm.store.Remove(id)
 }
 
@@ -360,17 +360,17 @@ func (vm *HistoryViewModel) DeleteSelected() error {
 	if vm.SelectedCount() == 0 {
 		return fmt.Errorf("no items selected")
 	}
-	
+
 	if vm.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	
+
 	for id := range vm.SelectedIDs {
 		if err := vm.store.Remove(id); err != nil {
 			return err
 		}
 	}
-	
+
 	vm.ClearSelection()
 	return nil
 }
@@ -381,11 +381,11 @@ func (vm *HistoryViewModel) PinItem(i int) error {
 	if id == "" {
 		return fmt.Errorf("invalid item index")
 	}
-	
+
 	if vm.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	
+
 	return vm.store.Pin(id)
 }
 
@@ -395,11 +395,11 @@ func (vm *HistoryViewModel) UnpinItem(i int) error {
 	if id == "" {
 		return fmt.Errorf("invalid item index")
 	}
-	
+
 	if vm.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	
+
 	return vm.store.Unpin(id)
 }
 
@@ -418,7 +418,7 @@ func (vm *HistoryViewModel) SaveTags(i int) error {
 	if !vm.EditingTags {
 		return nil
 	}
-	
+
 	// TODO: 保存标签
 	vm.EditingTags = false
 	vm.TagDraft = ""
@@ -433,11 +433,11 @@ func (vm *HistoryViewModel) QuickPaste(index int) error {
 	if index < 0 || index >= len(items) {
 		return fmt.Errorf("invalid quick paste index")
 	}
-	
+
 	item := items[index]
 	item.AccessCount++
 	item.LastAccess = time.Now()
-	
+
 	// TODO: 实际粘贴到剪贴板
 	return nil
 }

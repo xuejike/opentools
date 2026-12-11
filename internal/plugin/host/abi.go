@@ -11,18 +11,50 @@ import (
 	"github.com/tetratelabs/wazero/api"
 )
 
+// abiHandleBase 是 ABI 自存结果的起始句柄，避开分发器自己的句柄区间。
+const abiHandleBase = int64(1) << 40
+
+// Sink 接收插件通过导入函数提交的输出。
+// 实现必须可并发调用，且不得阻塞（宿主应自行切换到 UI 线程）。
+type Sink interface {
+	// StateSet 收到状态补丁（JSON Merge Patch）。
+	StateSet(pluginID string, patch []byte)
+	// Results 收到 list 模式结果列表（JSON）。
+	Results(pluginID string, items []byte)
+	// Log 收到插件日志。
+	Log(pluginID string, level int, msg string)
+}
+
+type pluginCtxKey struct{}
+
+// WithPluginID 把调用方插件 ID 放进 ctx。
+// 宿主在调用插件导出函数前设置；导入函数据此识别调用者，
+// 因此一个运行时只需注册一份 opentools 导入模块。
+func WithPluginID(ctx context.Context, pluginID string) context.Context {
+	return context.WithValue(ctx, pluginCtxKey{}, pluginID)
+}
+
+// PluginIDFrom 取出 ctx 中的插件 ID，没有则返回空串。
+func PluginIDFrom(ctx context.Context) string {
+	id, _ := ctx.Value(pluginCtxKey{}).(string)
+	return id
+}
+
 // ABI 实现 WASM ABI v1 的导入函数。
 type ABI struct {
 	host       *Host
 	dispatcher Dispatcher
 
 	// 结果存储：handle -> result data
-	mu      sync.RWMutex
-	results map[int64][]byte
+	mu         sync.RWMutex
+	results    map[int64][]byte
 	nextHandle int64
 
 	// 异步结果：handle -> channel
 	asyncResults map[int64]chan []byte
+
+	// 插件输出的接收方
+	sink Sink
 }
 
 // NewABI 创建 ABI 层。
@@ -32,10 +64,18 @@ func NewABI(host *Host, dispatcher Dispatcher) *ABI {
 		dispatcher:   dispatcher,
 		results:      make(map[int64][]byte),
 		asyncResults: make(map[int64]chan []byte),
+		nextHandle:   abiHandleBase,
 	}
 }
 
+// SetSink 设置输出接收方。
+func (a *ABI) SetSink(s Sink) { a.sink = s }
+
+// SetDispatcher 设置分发器。
+func (a *ABI) SetDispatcher(d Dispatcher) { a.dispatcher = d }
+
 // RegisterImports 注册 opentools 导入模块。
+// pluginID 仅作为 ctx 中没有插件 ID 时的兜底。
 func (a *ABI) RegisterImports(ctx context.Context, rt wazero.Runtime, pluginID string) error {
 	_, err := rt.NewHostModuleBuilder("opentools").
 		// call(method_ptr, method_len, args_ptr, args_len) -> handle
@@ -63,9 +103,22 @@ func (a *ABI) RegisterImports(ctx context.Context, rt wazero.Runtime, pluginID s
 	return err
 }
 
+// callerID 返回调用方插件 ID：优先取 ctx，其次用注册时的兜底值。
+func callerID(ctx context.Context, fallback string) string {
+	if id := PluginIDFrom(ctx); id != "" {
+		return id
+	}
+	return fallback
+}
+
 // makeCallFunc 创建 call 导入函数。
 func (a *ABI) makeCallFunc(pluginID string) func(ctx context.Context, mod api.Module, methodPtr, methodLen, argsPtr, argsLen uint32) int64 {
 	return func(ctx context.Context, mod api.Module, methodPtr, methodLen, argsPtr, argsLen uint32) int64 {
+		id := callerID(ctx, pluginID)
+		if a.dispatcher == nil {
+			return a.storeError("unsupported", "宿主未配置方法分发器")
+		}
+
 		// 读取方法名
 		methodBytes, ok := mod.Memory().Read(methodPtr, methodLen)
 		if !ok {
@@ -84,8 +137,11 @@ func (a *ABI) makeCallFunc(pluginID string) func(ctx context.Context, mod api.Mo
 			return a.storeError("limit_exceeded", "消息超过大小限制")
 		}
 
-		// 分发调用
-		handle, err := a.dispatcher.Dispatch(ctx, pluginID, method, argsBytes)
+		// 参数必须拷贝：插件内存之后会被复用
+		args := append([]byte(nil), argsBytes...)
+
+		// 分发调用；分发器内的 panic 只转成错误结果，不向插件之外传播
+		handle, err := a.safeDispatch(ctx, id, method, args)
 		if err != nil {
 			return a.storeError("internal", err.Error())
 		}
@@ -97,7 +153,7 @@ func (a *ABI) makeCallFunc(pluginID string) func(ctx context.Context, mod api.Mo
 // makeResultFunc 创建 result 导入函数。
 func (a *ABI) makeResultFunc(pluginID string) func(ctx context.Context, mod api.Module, handle int64, bufPtr, bufCap uint32) int32 {
 	return func(ctx context.Context, mod api.Module, handle int64, bufPtr, bufCap uint32) int32 {
-		data, err := a.getResult(handle)
+		data, err := a.lookupResult(handle)
 		if err != nil {
 			return -1 // handle 无效
 		}
@@ -121,34 +177,30 @@ func (a *ABI) makeResultFunc(pluginID string) func(ctx context.Context, mod api.
 // makeStateSetFunc 创建 state_set 导入函数。
 func (a *ABI) makeStateSetFunc(pluginID string) func(ctx context.Context, mod api.Module, ptr, len uint32) {
 	return func(ctx context.Context, mod api.Module, ptr, len uint32) {
-		// 读取状态补丁
 		data, ok := mod.Memory().Read(ptr, len)
-		if !ok {
+		if !ok || a.sink == nil {
 			return
 		}
-
-		// TODO: 处理状态补丁（dsl 模式）
-		_ = data
+		a.sink.StateSet(callerID(ctx, pluginID), append([]byte(nil), data...))
 	}
 }
 
 // makeResultsFunc 创建 results 导入函数（list 模式）。
 func (a *ABI) makeResultsFunc(pluginID string) func(ctx context.Context, mod api.Module, ptr, len uint32) {
 	return func(ctx context.Context, mod api.Module, ptr, len uint32) {
-		// 读取结果列表
 		data, ok := mod.Memory().Read(ptr, len)
 		if !ok {
 			return
 		}
 
-		// 解析结果
+		// 校验是结果列表，再交给接收方
 		var results []ListItem
 		if err := json.Unmarshal(data, &results); err != nil {
 			return
 		}
-
-		// TODO: 通知 UI 更新结果列表
-		_ = results
+		if a.sink != nil {
+			a.sink.Results(callerID(ctx, pluginID), append([]byte(nil), data...))
+		}
 	}
 }
 
@@ -156,14 +208,32 @@ func (a *ABI) makeResultsFunc(pluginID string) func(ctx context.Context, mod api
 func (a *ABI) makeLogFunc(pluginID string) func(ctx context.Context, mod api.Module, level int32, ptr, len uint32) {
 	return func(ctx context.Context, mod api.Module, level int32, ptr, len uint32) {
 		data, ok := mod.Memory().Read(ptr, len)
-		if !ok {
+		if !ok || a.sink == nil {
 			return
 		}
-
-		// TODO: 写入日志
-		_ = data
-		_ = level
+		a.sink.Log(callerID(ctx, pluginID), int(level), string(data))
 	}
+}
+
+// safeDispatch 调用分发器并兜住 panic。
+func (a *ABI) safeDispatch(ctx context.Context, pluginID, method string, args []byte) (handle int64, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("宿主方法 %s 内部错误: %v", method, r)
+		}
+	}()
+	return a.dispatcher.Dispatch(ctx, pluginID, method, args)
+}
+
+// lookupResult 取回调用结果：ABI 自存的结果在高位句柄区间，其余交给分发器。
+func (a *ABI) lookupResult(handle int64) ([]byte, error) {
+	if handle >= abiHandleBase {
+		return a.getResult(handle)
+	}
+	if a.dispatcher == nil {
+		return nil, fmt.Errorf("handle %d 不存在", handle)
+	}
+	return a.dispatcher.GetResult(handle)
 }
 
 // storeError 存储错误并返回 handle。
@@ -208,10 +278,11 @@ func (a *ABI) getResult(handle int64) ([]byte, error) {
 func (a *ABI) SetAsyncResult(handle int64, data []byte) {
 	a.mu.Lock()
 	a.results[handle] = data
+	ch, ok := a.asyncResults[handle]
 	a.mu.Unlock()
 
 	// 通知等待者
-	if ch, ok := a.asyncResults[handle]; ok {
+	if ok {
 		ch <- data
 	}
 }
@@ -227,6 +298,8 @@ type CallResult struct {
 type CallError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Required 在 permission_denied 时给出缺少的权限，便于插件发起授权申请。
+	Required string `json:"required,omitempty"`
 }
 
 // ListItem 是 list 模式的结果项。
@@ -258,9 +331,10 @@ type OnSearchPayload struct {
 
 // OnEventPayload 是 ot_on_event 的输入。
 type OnEventPayload struct {
-	Kind  string      `json:"kind"`
-	Name  string      `json:"name,omitempty"`
-	Args  interface{} `json:"args,omitempty"`
-	Value interface{} `json:"value,omitempty"`
-	ID    int64       `json:"id,omitempty"`
+	Kind   string      `json:"kind"`
+	Name   string      `json:"name,omitempty"`
+	Args   interface{} `json:"args,omitempty"`
+	Value  interface{} `json:"value,omitempty"`
+	ID     int64       `json:"id,omitempty"`
+	Target string      `json:"target,omitempty"`
 }

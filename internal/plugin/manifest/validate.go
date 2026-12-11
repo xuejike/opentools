@@ -40,6 +40,12 @@ func Validate(m *Manifest) []ValidationError {
 	// 9. background 校验
 	errs = append(errs, validateBackground(m)...)
 
+	// 10. provides/requires 校验
+	errs = append(errs, validatePluginFuncs(m)...)
+
+	// 11. lifecycle 校验
+	errs = append(errs, validateLifecycle(m)...)
+
 	return errs
 }
 
@@ -387,4 +393,123 @@ func EffectiveNamespace(m *Manifest) string {
 		return parts[len(parts)-1]
 	}
 	return ""
+}
+
+// funcNamePattern 是函数名的合法格式：字母开头，只含字母数字下划线。
+var funcNamePattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*$`)
+
+// validatePluginFuncs 校验 provides/requires 声明。
+func validatePluginFuncs(m *Manifest) []ValidationError {
+	var errs []ValidationError
+
+	// provides 校验：函数名格式
+	providesSet := make(map[string]bool)
+	for i, name := range m.Provides {
+		if name == "" {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("provides[%d]", i),
+				Message: "函数名不能为空",
+			})
+			continue
+		}
+		if !funcNamePattern.MatchString(name) {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("provides[%d]", i),
+				Message: "函数名格式不合法，需匹配 " + funcNamePattern.String(),
+			})
+		}
+		if providesSet[name] {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("provides[%d]", i),
+				Message: fmt.Sprintf("函数名 '%s' 重复", name),
+			})
+		}
+		providesSet[name] = true
+	}
+
+	// requires 校验：格式为 pluginID/funcName
+	for i, req := range m.Requires {
+		if req == "" {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("requires[%d]", i),
+				Message: "函数全名不能为空",
+			})
+			continue
+		}
+		parts := strings.SplitN(req, "/", 2)
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("requires[%d]", i),
+				Message: "函数全名格式不合法，应为 pluginID/funcName",
+			})
+			continue
+		}
+		// 不能依赖自己
+		if parts[0] == m.ID {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("requires[%d]", i),
+				Message: "不能依赖自己导出的函数",
+			})
+		}
+		// funcName 格式校验
+		if !funcNamePattern.MatchString(parts[1]) {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("requires[%d]", i),
+				Message: "函数名部分格式不合法，需匹配 " + funcNamePattern.String(),
+			})
+		}
+	}
+
+	return errs
+}
+
+// validateLifecycle 校验生命周期声明。
+func validateLifecycle(m *Manifest) []ValidationError {
+	var errs []ValidationError
+	if m.Lifecycle == nil {
+		return nil
+	}
+
+	hookSet := make(map[string]bool)
+	for i, hook := range m.Lifecycle.Hooks {
+		if hook == "" {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("lifecycle.hooks[%d]", i),
+				Message: "生命周期事件不能为空",
+			})
+			continue
+		}
+		if !ValidLifecycleHooks[hook] {
+			validHooks := make([]string, 0, len(ValidLifecycleHooks))
+			for k := range ValidLifecycleHooks {
+				validHooks = append(validHooks, k)
+			}
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("lifecycle.hooks[%d]", i),
+				Message: fmt.Sprintf("未知的生命周期事件 '%s'，可选值: %s", hook, strings.Join(validHooks, ", ")),
+			})
+		}
+		if hookSet[hook] {
+			errs = append(errs, ValidationError{
+				Path:    fmt.Sprintf("lifecycle.hooks[%d]", i),
+				Message: fmt.Sprintf("生命周期事件 '%s' 重复", hook),
+			})
+		}
+		hookSet[hook] = true
+	}
+
+	return errs
+}
+
+// HasLifecycleHook 检查清单是否声明了指定的生命周期事件。
+func HasLifecycleHook(m *Manifest, hook string) bool {
+	if m.Lifecycle == nil {
+		return false
+	}
+	for _, h := range m.Lifecycle.Hooks {
+		if h == hook {
+			return true
+		}
+	}
+	return false
 }

@@ -22,7 +22,7 @@ type DB struct {
 
 // currentVersion 是当前数据库 schema 版本。
 // 每次迁移递增。
-const currentVersion = 1
+const currentVersion = 2
 
 // Open 打开或创建数据库文件。
 // 数据库位于用户数据目录下的 opentools.db。
@@ -36,7 +36,7 @@ func Open() (*DB, error) {
 	}
 
 	path := filepath.Join(dir, "opentools.db")
-	conn, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+	conn, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, fmt.Errorf("打开数据库 %s 失败: %w", path, err)
 	}
@@ -107,6 +107,13 @@ func (db *DB) migrate() error {
 		version = 1
 	}
 
+	if version < 2 {
+		if err := db.migrateV2(); err != nil {
+			return fmt.Errorf("迁移到 v2 失败: %w", err)
+		}
+		version = 2
+	}
+
 	// 更新到最新版本
 	if version < currentVersion {
 		_, err := db.conn.Exec(fmt.Sprintf("PRAGMA user_version = %d", currentVersion))
@@ -159,15 +166,57 @@ func (db *DB) migrateV1() error {
 		`CREATE INDEX IF NOT EXISTS idx_apps_pinyin_first ON apps(pinyin_first)`,
 	}
 
+	// 使用事务确保迁移的原子性
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	for _, m := range migrations {
-		if _, err := db.conn.Exec(m); err != nil {
+		if _, err := tx.Exec(m); err != nil {
 			return fmt.Errorf("执行迁移 SQL 失败: %w\nSQL: %s", err, m)
 		}
 	}
 
 	// 设置当前版本
-	_, err := db.conn.Exec("PRAGMA user_version = 1")
-	return err
+	if _, err := tx.Exec("PRAGMA user_version = 1"); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// migrateV2 添加 name_lower 列用于优化搜索索引。
+func (db *DB) migrateV2() error {
+	migrations := []string{
+		// 添加 name_lower 列（存储小写的应用名称，避免查询时使用 LOWER()）
+		`ALTER TABLE apps ADD COLUMN name_lower TEXT NOT NULL DEFAULT ''`,
+
+		// 为现有数据填充 name_lower
+		`UPDATE apps SET name_lower = LOWER(name) WHERE name_lower = ''`,
+
+		// 为 name_lower 创建索引
+		`CREATE INDEX IF NOT EXISTS idx_apps_name_lower ON apps(name_lower)`,
+	}
+
+	// 使用事务确保迁移的原子性
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, m := range migrations {
+		if _, err := tx.Exec(m); err != nil {
+			return fmt.Errorf("执行迁移 SQL 失败: %w\nSQL: %s", err, m)
+		}
+	}
+
+	// 设置当前版本
+	if _, err := tx.Exec("PRAGMA user_version = 2"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // NowUnix 返回当前 Unix 时间戳（秒）。
@@ -189,3 +238,6 @@ func OpenTest() (*DB, error) {
 	}
 	return db, nil
 }
+
+// DataDir 返回应用数据目录（插件运行时的数据与编译缓存也放在这里）。
+func DataDir() (string, error) { return dataDir() }

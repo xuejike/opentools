@@ -10,10 +10,10 @@ import (
 // SimpleDispatcher 是一个简单的分发器实现。
 // 用于测试和基础场景。
 type SimpleDispatcher struct {
-	mu       sync.RWMutex
-	handlers map[string]MethodHandler
+	mu         sync.RWMutex
+	handlers   map[string]MethodHandler
 	nextHandle int64
-	results  map[int64][]byte
+	results    map[int64][]byte
 }
 
 // MethodHandler 是方法处理函数。

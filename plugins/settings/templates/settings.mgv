@@ -1,18 +1,16 @@
 <!--
-  设置界面入口（设计稿：UI / 03 同步设置）。
+  设置界面入口。状态全部由 wasm 插件提交（见 plugin.json 的 ui.state），模板不调用函数。
   布局组件 settings:layout 提供左侧导航与右侧内容区，各 tab 组件通过 <slot /> 插入内容区：
     components/layout.mgv   布局、导航项
     tabs/*.mgv              各 tab 内容
-  命名空间 settings 由宿主加载时通过 dsl.WithNamespace("settings") 指定。
 -->
 <template name="settings">
   <settings:layout>
-    <settings:general v-if="navActive('general')" />
-    <settings:shortcuts v-if="navActive('shortcuts')" />
-    <settings:placeholder v-if="navActive('plugins')" title="插件" desc="管理已安装的插件，功能开发中。" />
-    <settings:sync v-if="navActive('sync')" />
-    <settings:placeholder v-if="navActive('permissions')" title="权限" desc="查看与撤销插件权限，功能开发中。" />
-    <settings:placeholder v-if="navActive('developer')" title="开发者" desc="开发者选项，功能开发中。" />
-    <settings:placeholder v-if="navActive('about')" title="关于" desc="openTools v1.0.0 · MIT License" />
+    <settings:general v-if="section == 'general'" />
+    <settings:shortcuts v-if="section == 'shortcuts'" />
+    <settings:plugin-detail v-if="section == 'plugins' && detail" />
+    <settings:plugins v-if="section == 'plugins' && !detail" />
+    <settings:sync v-if="section == 'sync'" />
+    <settings:placeholder v-if="section == 'about'" title="关于" desc="openTools · MIT License。设置与同步由内置的“设置”插件提供。" />
   </settings:layout>
 </template>

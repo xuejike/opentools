@@ -9,11 +9,11 @@ import (
 // TestKeywordMatch 测试关键字匹配。
 func TestKeywordMatch(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.weather",
-		Name:     "天气",
-		Version:  "1.0.0",
+		ID:         "dev.test.weather",
+		Name:       "天气",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "weather",
 			Explain: "查天气",
@@ -51,11 +51,11 @@ func TestKeywordMatch(t *testing.T) {
 // TestRegexMatch 测试正则匹配。
 func TestRegexMatch(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.calc",
-		Name:     "计算",
-		Version:  "1.0.0",
+		ID:         "dev.test.calc",
+		Name:       "计算",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "calc",
 			Explain: "计算表达式",
@@ -92,11 +92,11 @@ func TestRegexMatch(t *testing.T) {
 // TestOverMatch 测试兜底匹配。
 func TestOverMatch(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.search",
-		Name:     "搜索",
-		Version:  "1.0.0",
+		ID:         "dev.test.search",
+		Name:       "搜索",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "search",
 			Explain: "搜索",
@@ -118,11 +118,11 @@ func TestOverMatch(t *testing.T) {
 // TestOverExclude 测试 over 排除。
 func TestOverExclude(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.search",
-		Name:     "搜索",
-		Version:  "1.0.0",
+		ID:         "dev.test.search",
+		Name:       "搜索",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "search",
 			Explain: "搜索",
@@ -148,11 +148,11 @@ func TestOverExclude(t *testing.T) {
 // TestFilesMatch 测试文件匹配。
 func TestFilesMatch(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.img",
-		Name:     "图片处理",
-		Version:  "1.0.0",
+		ID:         "dev.test.img",
+		Name:       "图片处理",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "img",
 			Explain: "处理图片",
@@ -182,11 +182,11 @@ func TestFilesMatch(t *testing.T) {
 // TestImgMatch 测试图片匹配。
 func TestImgMatch(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.ocr",
-		Name:     "OCR",
-		Version:  "1.0.0",
+		ID:         "dev.test.ocr",
+		Name:       "OCR",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "ocr",
 			Explain: "识别文字",
@@ -213,11 +213,11 @@ func TestImgMatch(t *testing.T) {
 // TestWindowMatch 测试窗口匹配。
 func TestWindowMatch(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test.vscode",
-		Name:     "VSCode 操作",
-		Version:  "1.0.0",
+		ID:         "dev.test.vscode",
+		Name:       "VSCode 操作",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "vscode",
 			Explain: "VSCode 操作",
@@ -252,11 +252,11 @@ func TestWindowMatch(t *testing.T) {
 func TestSortOrder(t *testing.T) {
 	// keyword 和 over 同时命中，keyword 应靠前
 	m1 := &manifest.Manifest{
-		ID:       "dev.test.kw",
-		Name:     "关键字",
-		Version:  "1.0.0",
+		ID:         "dev.test.kw",
+		Name:       "关键字",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "kw",
 			Explain: "关键字",
@@ -264,11 +264,11 @@ func TestSortOrder(t *testing.T) {
 		}},
 	}
 	m2 := &manifest.Manifest{
-		ID:       "dev.test.over",
-		Name:     "兜底",
-		Version:  "1.0.0",
+		ID:         "dev.test.over",
+		Name:       "兜底",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "over",
 			Explain: "兜底",
@@ -295,11 +295,11 @@ func TestSortOrder(t *testing.T) {
 // TestSortByUsage 测试按使用频次排序。
 func TestSortByUsage(t *testing.T) {
 	m1 := &manifest.Manifest{
-		ID:       "dev.test.a",
-		Name:     "A",
-		Version:  "1.0.0",
+		ID:         "dev.test.a",
+		Name:       "A",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "a",
 			Explain: "A",
@@ -307,11 +307,11 @@ func TestSortByUsage(t *testing.T) {
 		}},
 	}
 	m2 := &manifest.Manifest{
-		ID:       "dev.test.b",
-		Name:     "B",
-		Version:  "1.0.0",
+		ID:         "dev.test.b",
+		Name:       "B",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "b",
 			Explain: "B",
@@ -343,11 +343,11 @@ func TestSortByUsage(t *testing.T) {
 // TestEmptyQuery 测试空查询不匹配。
 func TestEmptyQuery(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "f",
 			Explain: "f",
@@ -366,11 +366,11 @@ func TestEmptyQuery(t *testing.T) {
 // TestCmdTableEntries 测试指令表条目。
 func TestCmdTableEntries(t *testing.T) {
 	m := &manifest.Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "f1",
 			Explain: "f1",

@@ -14,10 +14,10 @@ import (
 // Store 权限存储。
 type Store struct {
 	mu sync.RWMutex
-	
+
 	// 存储文件路径
 	filePath string
-	
+
 	// 权限数据
 	data *PermissionData
 }
@@ -26,10 +26,10 @@ type Store struct {
 type PermissionData struct {
 	// 插件权限：pluginID -> []Permission
 	Permissions map[string][]permission.Permission `json:"permissions"`
-	
+
 	// 授权记录：pluginID -> permission name -> GrantRecord
 	Grants map[string]map[string]GrantRecord `json:"grants"`
-	
+
 	// 上次保存时间
 	LastSaved time.Time `json:"lastSaved"`
 }
@@ -43,7 +43,7 @@ type GrantRecord struct {
 // NewStore 创建权限存储。
 func NewStore(dataDir string) (*Store, error) {
 	filePath := filepath.Join(dataDir, "permissions.json")
-	
+
 	store := &Store{
 		filePath: filePath,
 		data: &PermissionData{
@@ -52,12 +52,12 @@ func NewStore(dataDir string) (*Store, error) {
 			LastSaved:   time.Now(),
 		},
 	}
-	
+
 	// 尝试加载
 	if err := store.Load(); err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	
+
 	return store, nil
 }
 
@@ -65,17 +65,17 @@ func NewStore(dataDir string) (*Store, error) {
 func (s *Store) Load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	data, err := os.ReadFile(s.filePath)
 	if err != nil {
 		return err
 	}
-	
+
 	var permData PermissionData
 	if err := json.Unmarshal(data, &permData); err != nil {
 		return err
 	}
-	
+
 	s.data = &permData
 	return nil
 }
@@ -84,20 +84,20 @@ func (s *Store) Load() error {
 func (s *Store) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	s.data.LastSaved = time.Now()
-	
+
 	data, err := json.MarshalIndent(s.data, "", "  ")
 	if err != nil {
 		return err
 	}
-	
+
 	// 确保目录存在
 	dir := filepath.Dir(s.filePath)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	
+
 	return os.WriteFile(s.filePath, data, 0644)
 }
 
@@ -105,9 +105,9 @@ func (s *Store) Save() error {
 func (s *Store) SetPermissions(pluginID string, perms []permission.Permission) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	s.data.Permissions[pluginID] = perms
-	
+
 	// 初始化授权记录
 	if _, ok := s.data.Grants[pluginID]; !ok {
 		s.data.Grants[pluginID] = make(map[string]GrantRecord)
@@ -118,12 +118,12 @@ func (s *Store) SetPermissions(pluginID string, perms []permission.Permission) {
 func (s *Store) GetPermissions(pluginID string) []permission.Permission {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	perms, ok := s.data.Permissions[pluginID]
 	if !ok {
 		return nil
 	}
-	
+
 	// 返回副本
 	result := make([]permission.Permission, len(perms))
 	copy(result, perms)
@@ -134,11 +134,11 @@ func (s *Store) GetPermissions(pluginID string) []permission.Permission {
 func (s *Store) Grant(pluginID, permName, grantedBy string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	if _, ok := s.data.Grants[pluginID]; !ok {
 		s.data.Grants[pluginID] = make(map[string]GrantRecord)
 	}
-	
+
 	s.data.Grants[pluginID][permName] = GrantRecord{
 		GrantedAt: time.Now(),
 		GrantedBy: grantedBy,
@@ -149,7 +149,7 @@ func (s *Store) Grant(pluginID, permName, grantedBy string) {
 func (s *Store) Revoke(pluginID, permName string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	if grants, ok := s.data.Grants[pluginID]; ok {
 		delete(grants, permName)
 	}
@@ -159,7 +159,7 @@ func (s *Store) Revoke(pluginID, permName string) {
 func (s *Store) IsGranted(pluginID, permName string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	if grants, ok := s.data.Grants[pluginID]; ok {
 		_, granted := grants[permName]
 		return granted
@@ -171,7 +171,7 @@ func (s *Store) IsGranted(pluginID, permName string) bool {
 func (s *Store) GetGrantRecord(pluginID, permName string) (GrantRecord, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	if grants, ok := s.data.Grants[pluginID]; ok {
 		record, exists := grants[permName]
 		return record, exists
@@ -183,7 +183,7 @@ func (s *Store) GetGrantRecord(pluginID, permName string) (GrantRecord, bool) {
 func (s *Store) DeletePlugin(pluginID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	delete(s.data.Permissions, pluginID)
 	delete(s.data.Grants, pluginID)
 }
@@ -192,7 +192,7 @@ func (s *Store) DeletePlugin(pluginID string) {
 func (s *Store) GetAllPlugins() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	plugins := make([]string, 0, len(s.data.Permissions))
 	for pluginID := range s.data.Permissions {
 		plugins = append(plugins, pluginID)
@@ -204,21 +204,21 @@ func (s *Store) GetAllPlugins() []string {
 func (s *Store) GetUngrantedPermissions(pluginID string) []permission.Permission {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	perms, ok := s.data.Permissions[pluginID]
 	if !ok {
 		return nil
 	}
-	
+
 	var ungranted []permission.Permission
 	grants := s.data.Grants[pluginID]
-	
+
 	for _, p := range perms {
 		if _, granted := grants[p.Name]; !granted {
 			ungranted = append(ungranted, p)
 		}
 	}
-	
+
 	return ungranted
 }
 
@@ -226,19 +226,19 @@ func (s *Store) GetUngrantedPermissions(pluginID string) []permission.Permission
 func (s *Store) CheckNewPermissions(pluginID string, newPerms []permission.Permission) []permission.Permission {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	oldPerms := s.data.Permissions[pluginID]
 	oldPermMap := make(map[string]bool)
 	for _, p := range oldPerms {
 		oldPermMap[p.Name] = true
 	}
-	
+
 	var newOnes []permission.Permission
 	for _, p := range newPerms {
 		if !oldPermMap[p.Name] {
 			newOnes = append(newOnes, p)
 		}
 	}
-	
+
 	return newOnes
 }

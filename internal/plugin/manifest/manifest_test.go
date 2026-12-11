@@ -72,12 +72,12 @@ func TestParseValidManifest(t *testing.T) {
 // TestValidateInvalidID 测试非法 ID。
 func TestValidateInvalidID(t *testing.T) {
 	m := &Manifest{
-		ID:       "Hello",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "Hello",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
-		Features: []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "test"}}}},
+		Main:       "plugin.wasm",
+		Features:   []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "test"}}}},
 	}
 
 	errs := Validate(m)
@@ -96,11 +96,11 @@ func TestValidateInvalidID(t *testing.T) {
 // TestValidateDuplicateCode 测试重复 code。
 func TestValidateDuplicateCode(t *testing.T) {
 	m := &Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []Feature{
 			{Code: "dup", Explain: "first", Cmds: []Cmd{{Type: "keyword", Match: "a"}}},
 			{Code: "dup", Explain: "second", Cmds: []Cmd{{Type: "keyword", Match: "b"}}},
@@ -123,13 +123,13 @@ func TestValidateDuplicateCode(t *testing.T) {
 // TestValidateMemoryLimit 测试内存超限。
 func TestValidateMemoryLimit(t *testing.T) {
 	m := &Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
-		MemoryMB: 512,
-		Features: []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "a"}}}},
+		Main:       "plugin.wasm",
+		MemoryMB:   512,
+		Features:   []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "a"}}}},
 	}
 
 	errs := Validate(m)
@@ -148,14 +148,14 @@ func TestValidateMemoryLimit(t *testing.T) {
 // TestValidateBackgroundMemoryLimit 测试后台插件内存上限。
 func TestValidateBackgroundMemoryLimit(t *testing.T) {
 	m := &Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
-		MemoryMB: 64,
+		Main:       "plugin.wasm",
+		MemoryMB:   64,
 		Background: &Background{Events: []string{"clipboard.change"}},
-		Features: []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "a"}}}},
+		Features:   []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "a"}}}},
 	}
 
 	errs := Validate(m)
@@ -174,13 +174,13 @@ func TestValidateBackgroundMemoryLimit(t *testing.T) {
 // TestValidateReservedNamespace 测试保留字命名空间。
 func TestValidateReservedNamespace(t *testing.T) {
 	m := &Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
-		UI:       &UI{Mode: "dsl", Templates: []string{"ui/main.mgv"}, View: "main", Namespace: "host"},
-		Features: []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "a"}}}},
+		Main:       "plugin.wasm",
+		UI:         &UI{Mode: "dsl", Templates: []string{"ui/main.mgv"}, View: "main", Namespace: "host"},
+		Features:   []Feature{{Code: "f1", Explain: "test", Cmds: []Cmd{{Type: "keyword", Match: "a"}}}},
 	}
 
 	errs := Validate(m)
@@ -199,11 +199,11 @@ func TestValidateReservedNamespace(t *testing.T) {
 // TestValidateInvalidRegex 测试非法正则。
 func TestValidateInvalidRegex(t *testing.T) {
 	m := &Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []Feature{{
 			Code: "f1", Explain: "test",
 			Cmds: []Cmd{{Type: "regex", Match: "(?<=a)b"}},
@@ -295,12 +295,12 @@ func TestValidateUnsupportedAPI(t *testing.T) {
 // TestValidateFeatureUIOverride 测试功能级 UI 覆盖。
 func TestValidateFeatureUIOverride(t *testing.T) {
 	m := &Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
-		UI:       &UI{Mode: "dsl", Templates: []string{"ui/main.mgv"}, View: "main"},
+		Main:       "plugin.wasm",
+		UI:         &UI{Mode: "dsl", Templates: []string{"ui/main.mgv"}, View: "main"},
 		Features: []Feature{
 			{
 				Code: "f1", Explain: "test",

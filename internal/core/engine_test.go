@@ -31,11 +31,11 @@ func TestPluginMatchIntegration(t *testing.T) {
 
 	// 安装一个插件
 	m := &manifest.Manifest{
-		ID:       "dev.test.weather",
-		Name:     "天气",
-		Version:  "1.0.0",
+		ID:         "dev.test.weather",
+		Name:       "天气",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "weather",
 			Explain: "查天气",
@@ -60,11 +60,11 @@ func TestPluginUninstallRemovesCommands(t *testing.T) {
 	e := newTestEngine(t)
 
 	m := &manifest.Manifest{
-		ID:       "dev.test",
-		Name:     "test",
-		Version:  "1.0.0",
+		ID:         "dev.test",
+		Name:       "test",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "f",
 			Explain: "f",
@@ -94,11 +94,11 @@ func TestPluginUsageTracking(t *testing.T) {
 	e := newTestEngine(t)
 
 	m1 := &manifest.Manifest{
-		ID:       "dev.test.a",
-		Name:     "A",
-		Version:  "1.0.0",
+		ID:         "dev.test.a",
+		Name:       "A",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "a",
 			Explain: "A",
@@ -106,11 +106,11 @@ func TestPluginUsageTracking(t *testing.T) {
 		}},
 	}
 	m2 := &manifest.Manifest{
-		ID:       "dev.test.b",
-		Name:     "B",
-		Version:  "1.0.0",
+		ID:         "dev.test.b",
+		Name:       "B",
+		Version:    "1.0.0",
 		APIVersion: 1,
-		Main:     "plugin.wasm",
+		Main:       "plugin.wasm",
 		Features: []manifest.Feature{{
 			Code:    "b",
 			Explain: "B",

@@ -31,7 +31,7 @@ func NewSystemManager() *SystemManager {
 // Open 打开 URL 或文件。
 func (m *SystemManager) Open(target string) error {
 	var cmd *exec.Cmd
-	
+
 	switch m.platform {
 	case "darwin":
 		cmd = exec.Command("open", target)
@@ -42,11 +42,11 @@ func (m *SystemManager) Open(target string) error {
 	default:
 		return ErrUnsupportedPlatform
 	}
-	
+
 	if err := cmd.Start(); err != nil {
 		return ErrOpenFailed
 	}
-	
+
 	// 不等待进程结束
 	return nil
 }
@@ -54,7 +54,7 @@ func (m *SystemManager) Open(target string) error {
 // Notify 发送系统通知。
 func (m *SystemManager) Notify(title, message string) error {
 	var cmd *exec.Cmd
-	
+
 	switch m.platform {
 	case "darwin":
 		// macOS 使用 osascript
@@ -87,18 +87,18 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 	default:
 		return ErrUnsupportedPlatform
 	}
-	
+
 	if err := cmd.Run(); err != nil {
 		return ErrNotifyFailed
 	}
-	
+
 	return nil
 }
 
 // Paste 设置剪贴板内容。
 func (m *SystemManager) Paste(text string) error {
 	var cmd *exec.Cmd
-	
+
 	switch m.platform {
 	case "darwin":
 		cmd = exec.Command("pbcopy")
@@ -116,19 +116,19 @@ func (m *SystemManager) Paste(text string) error {
 	default:
 		return ErrUnsupportedPlatform
 	}
-	
+
 	cmd.Stdin = strings.NewReader(text)
 	if err := cmd.Run(); err != nil {
 		return errors.New("failed to set clipboard")
 	}
-	
+
 	return nil
 }
 
 // Copy 获取剪贴板内容。
 func (m *SystemManager) Copy() (string, error) {
 	var cmd *exec.Cmd
-	
+
 	switch m.platform {
 	case "darwin":
 		cmd = exec.Command("pbpaste")
@@ -146,12 +146,12 @@ func (m *SystemManager) Copy() (string, error) {
 	default:
 		return "", ErrUnsupportedPlatform
 	}
-	
+
 	output, err := cmd.Output()
 	if err != nil {
 		return "", errors.New("failed to get clipboard")
 	}
-	
+
 	return string(output), nil
 }
 

@@ -1,0 +1,28 @@
+{
+  "id": "com.opentools.jsontool",
+  "name": "JSON 工具",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "plugin.wasm",
+  "memoryMB": 64,
+  "features": [
+    {
+      "code": "json-tool",
+      "explain": "格式化、压缩、校验、修复 JSON",
+      "cmds": [
+        { "type": "keyword", "match": "json", "label": "JSON 工具" },
+        { "type": "keyword", "match": "jsonfmt", "label": "JSON 工具" },
+        { "type": "keyword", "match": "格式化", "label": "JSON 工具" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/tool.mgv"],
+        "view": "jsontool",
+        "state": ["input", "output", "viewMode", "lenient", "valid", "hasError", "canRepair", "fixCount", "errorLine", "inputSize", "outputSize", "statsText", "statusText", "treeRows"],
+        "actions": ["format", "minify", "validate", "sortKeys", "repair", "switchToText", "switchToTree", "toggleNode", "copyPath"]
+      }
+    }
+  ],
+  "permissions": ["clipboard.write"],
+  "logo": "braces"
+}

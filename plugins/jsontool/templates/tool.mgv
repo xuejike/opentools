@@ -1,0 +1,75 @@
+<!--
+  JSON 工具界面。状态由 wasm 插件提交（见 plugin.json 的 ui.state）：
+  input / output / viewMode / lenient 与派生值 valid、hasError、statsText、treeRows 等。
+  模板不能调用函数，所有派生值都由插件算好写进状态。
+-->
+<template name="jsontool">
+  <column grow="1">
+    <!-- 工具栏 -->
+    <row padding="8 12" height="48" gap="8" align="center" :background="theme.surfaceHover">
+      <button variant="ghost" @click="format">格式化</button>
+      <button variant="ghost" @click="minify">压缩</button>
+      <button variant="ghost" @click="validate">校验</button>
+      <button variant="ghost" @click="sortKeys">排序键</button>
+      <button v-if="canRepair" variant="ghost" @click="repair">修复</button>
+
+      <divider />
+
+      <button :variant="viewMode == 'text' ? 'secondary' : 'ghost'" @click="switchToText">文本</button>
+      <button :variant="viewMode == 'tree' ? 'secondary' : 'ghost'" @click="switchToTree">树</button>
+
+      <spacer />
+
+      <switch v-model="lenient" label="宽松模式" />
+    </row>
+
+    <divider />
+
+    <!-- 编辑区 -->
+    <row grow="1">
+      <!-- 左侧输入 -->
+      <column grow="1">
+        <row padding="8 12" height="28" :background="theme.surfaceHover">
+          <text font-size="11" bold :color="theme.textMuted">输入</text>
+          <spacer />
+          <text font-size="10" :color="theme.textMuted">{{ inputSize }} B</text>
+        </row>
+        <text-area v-model="input" grow="1" monospace placeholder="粘贴 JSON 内容…" />
+      </column>
+
+      <divider />
+
+      <!-- 右侧输出 / 树视图 -->
+      <column grow="1">
+        <row padding="8 12" height="28" :background="theme.surfaceHover">
+          <text font-size="11" bold :color="theme.textMuted">{{ viewMode == 'tree' ? '树视图' : '输出' }}</text>
+          <spacer />
+          <text font-size="10" :color="theme.textMuted">{{ outputSize }} B</text>
+        </row>
+
+        <text-area v-if="viewMode == 'text'" v-model="output" grow="1" monospace read-only />
+
+        <scroll v-if="viewMode == 'tree'" grow="1">
+          <column padding="8" gap="2">
+            <row v-for="(node, i) in treeRows" :key="node.path" gap="4" align="center" :padding="'2 8 2 ' + (8 + node.indent)">
+              <text font-size="12" @click="toggleNode(node.path)">{{ node.marker }}</text>
+              <text font-size="12" @click="copyPath(node.path)">{{ node.label }}</text>
+            </row>
+          </column>
+        </scroll>
+      </column>
+    </row>
+
+    <divider />
+
+    <!-- 状态栏 -->
+    <row padding="8 16" height="34" gap="16" align="center" :background="theme.surface">
+      <text font-size="11" :color="valid ? '#22c55e' : (hasError ? '#ef4444' : theme.textMuted)">{{ statusText }}</text>
+      <text font-size="11" :color="theme.textMuted">{{ statsText }}</text>
+      <spacer />
+      <text v-if="hasError && canRepair" font-size="11" :color="theme.accent">{{ fixCount }} 处错误 · 可自动修复</text>
+      <text v-if="hasError && errorLine > 0" font-size="11" color="#ef4444">第 {{ errorLine }} 行</text>
+      <text font-size="11" :color="theme.textMuted">本地处理 · 不保存内容</text>
+    </row>
+  </column>
+</template>

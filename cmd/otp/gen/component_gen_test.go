@@ -40,9 +40,9 @@ func (c *MyButton) DoAction() error {
 	outputDir := filepath.Join(tmpDir, "output")
 
 	gen := NewComponentGenerator(&ComponentOptions{
-		InputFile:          inputFile,
-		OutputDir:          outputDir,
-		ComponentType:      "MyButton",
+		InputFile:            inputFile,
+		OutputDir:            outputDir,
+		ComponentType:        "MyButton",
 		GenerateRegistration: true,
 	})
 

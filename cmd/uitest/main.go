@@ -5,11 +5,12 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/xuejike/opentools/internal/logx"
 	"os"
 	"strings"
 
-	"github.com/xuejike/opentools/internal/uitest"
-	"github.com/xuejike/opentools/internal/uitest/openpencil"
+	"github.com/xuejike/opentools/plugins/uitest"
+	"github.com/xuejike/opentools/plugins/uitest/openpencil"
 )
 
 func main() {
@@ -34,7 +35,7 @@ func main() {
 		printUsage()
 		os.Exit(0)
 	default:
-		fmt.Fprintf(os.Stderr, "未知子命令: %s\n\n", os.Args[1])
+		logx.Errorf("未知子命令: %s", os.Args[1])
 		printUsage()
 		os.Exit(2)
 	}
@@ -78,7 +79,7 @@ func cmdVerify(args []string) {
 	nodeMap := fs.String("node-map", "", "节点映射文件")
 
 	if err := fs.Parse(args); err != nil {
-		fmt.Fprintf(os.Stderr, "解析参数失败: %v\n", err)
+		logx.Errorf("解析参数失败: %v", err)
 		os.Exit(2)
 	}
 
@@ -118,7 +119,7 @@ func cmdAnalyze(args []string) {
 	json := fs.Bool("json", false, "输出 JSON 格式")
 
 	if err := fs.Parse(args); err != nil {
-		fmt.Fprintf(os.Stderr, "解析参数失败: %v\n", err)
+		logx.Errorf("解析参数失败: %v", err)
 		os.Exit(2)
 	}
 
@@ -133,14 +134,14 @@ func cmdAnalyze(args []string) {
 	// 执行分析
 	result, err := uitest.AnalyzeDesign(cli, *file, *grid)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "分析失败: %v\n", err)
+		logx.Errorf("分析失败: %v", err)
 		os.Exit(1)
 	}
 
 	// 输出
 	if *json {
 		// TODO: 实现 JSON 输出
-		fmt.Fprintf(os.Stderr, "JSON 输出尚未实现\n")
+		logx.Errorf("JSON 输出尚未实现")
 		os.Exit(1)
 	} else {
 		printAnalysisReport(result)
@@ -232,7 +233,7 @@ func cmdDiff(args []string) {
 	visual := fs.Bool("visual", false, "执行视觉对比")
 
 	if err := fs.Parse(args); err != nil {
-		fmt.Fprintf(os.Stderr, "解析参数失败: %v\n", err)
+		logx.Errorf("解析参数失败: %v", err)
 		os.Exit(2)
 	}
 
@@ -242,7 +243,7 @@ func cmdDiff(args []string) {
 		// 视觉对比
 		result, err := uitest.DiffDesignVisual(cli, *after, *fromID, *toID, *outputDir)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "视觉对比失败: %v\n", err)
+			logx.Errorf("视觉对比失败: %v", err)
 			os.Exit(1)
 		}
 		fmt.Printf("视觉对比完成: %s\n", result.VisualDiffPath)
@@ -250,7 +251,7 @@ func cmdDiff(args []string) {
 		// 结构对比
 		result, err := uitest.DiffDesignFiles(cli, *before, *after, *page)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "对比设计文件失败: %v\n", err)
+			logx.Errorf("对比设计文件失败: %v", err)
 			os.Exit(1)
 		}
 		printDiffReport(result)
@@ -323,7 +324,7 @@ func cmdTokens(args []string) {
 	varType := fs.String("type", "", "按类型过滤")
 
 	if err := fs.Parse(args); err != nil {
-		fmt.Fprintf(os.Stderr, "解析参数失败: %v\n", err)
+		logx.Errorf("解析参数失败: %v", err)
 		os.Exit(2)
 	}
 
@@ -343,7 +344,7 @@ func cmdTokens(args []string) {
 
 	output, err := cli.Tokens(*file, opts)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "导出令牌失败: %v\n", err)
+		logx.Errorf("导出令牌失败: %v", err)
 		os.Exit(1)
 	}
 
@@ -364,7 +365,7 @@ func cmdExport(args []string) {
 	warnings := fs.Bool("warnings", true, "包含警告信息")
 
 	if err := fs.Parse(args); err != nil {
-		fmt.Fprintf(os.Stderr, "解析参数失败: %v\n", err)
+		logx.Errorf("解析参数失败: %v", err)
 		os.Exit(2)
 	}
 
@@ -383,7 +384,7 @@ func cmdExport(args []string) {
 
 	spec, err := uitest.ExportDesignSpec(cfg)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "导出设计规格失败: %v\n", err)
+		logx.Errorf("导出设计规格失败: %v", err)
 		os.Exit(1)
 	}
 

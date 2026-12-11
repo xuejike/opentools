@@ -1,0 +1,33 @@
+<!--
+  超级剪贴板界面。
+  状态由 wasm 插件提交：query（搜索词）、items（历史列表）、count（条数）。
+  动作：select（复制到剪贴板）、pin（固定/取消固定）、delete（删除）、clear（清空，保留固定项）。
+-->
+<template name="clipboard">
+  <column grow="1" padding="12" gap="8">
+    <!-- 搜索栏 -->
+    <row gap="8" align="center">
+      <text-input v-model="query" placeholder="搜索历史记录…" grow="1" />
+      <button variant="outline" @click="clear">清空</button>
+    </row>
+
+    <!-- 历史记录 -->
+    <scroll grow="1">
+      <column gap="6">
+        <text v-if="count == 0" font-size="13" :color="theme.textMuted">暂无历史记录</text>
+        <row v-for="(item, i) in items" :key="item.id" gap="8" padding="10 12" radius="8" align="center" :border="theme.border" background="#FFFFFF">
+          <column grow="1" gap="2" @click="select(item.id)">
+            <text font-size="13">{{ item.preview }}</text>
+            <text font-size="11" :color="theme.textMuted">{{ item.ago }}</text>
+          </column>
+          <button variant="ghost" @click="pin(item.id)">
+            <text>{{ item.pinned ? '★' : '☆' }}</text>
+          </button>
+          <button variant="ghost" @click="delete(item.id)">
+            <text>✕</text>
+          </button>
+        </row>
+      </column>
+    </scroll>
+  </column>
+</template>

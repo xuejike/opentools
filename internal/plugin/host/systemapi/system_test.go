@@ -7,7 +7,7 @@ import (
 
 func TestSystemManager(t *testing.T) {
 	manager := NewSystemManager()
-	
+
 	// 测试获取平台
 	platform := manager.GetPlatform()
 	if platform != runtime.GOOS {
@@ -17,7 +17,7 @@ func TestSystemManager(t *testing.T) {
 
 func TestOpen(t *testing.T) {
 	manager := NewSystemManager()
-	
+
 	// 测试打开 URL（不验证实际打开，只验证不 panic）
 	// 注意：这个测试可能会打开浏览器
 	err := manager.Open("https://example.com")
@@ -29,7 +29,7 @@ func TestOpen(t *testing.T) {
 
 func TestNotify(t *testing.T) {
 	manager := NewSystemManager()
-	
+
 	// 测试发送通知（不验证实际发送，只验证不 panic）
 	err := manager.Notify("Test Title", "Test Message")
 	if err != nil && err != ErrUnsupportedPlatform && err != ErrNotifyFailed {
@@ -40,7 +40,7 @@ func TestNotify(t *testing.T) {
 
 func TestPaste(t *testing.T) {
 	manager := NewSystemManager()
-	
+
 	// 测试设置剪贴板
 	err := manager.Paste("test text")
 	if err != nil && err != ErrUnsupportedPlatform {
@@ -51,7 +51,7 @@ func TestPaste(t *testing.T) {
 
 func TestCopy(t *testing.T) {
 	manager := NewSystemManager()
-	
+
 	// 测试获取剪贴板
 	_, err := manager.Copy()
 	if err != nil && err != ErrUnsupportedPlatform {
@@ -62,7 +62,7 @@ func TestCopy(t *testing.T) {
 
 func TestWatchClipboard(t *testing.T) {
 	manager := NewSystemManager()
-	
+
 	// 测试监听剪贴板（应该返回不支持）
 	err := manager.WatchClipboard(func(s string) {})
 	if err != ErrUnsupportedPlatform {

@@ -7,42 +7,28 @@ import (
 )
 
 // SearchApps 使用数据库搜索应用（利用拼音索引）。
-// 返回按匹配度排序的应用列表。
+// 返回匹配的应用列表（排序由调用方在内存中按 matchScore 精排）。
+// 注意：name_lower/pinyin_full/pinyin_first 已存为小写，无需 LOWER()，可直接走索引。
 func (db *DB) SearchApps(query string, usageCounts map[string]int) ([]*App, error) {
 	if query == "" {
 		return db.GetAllApps()
 	}
 
 	q := strings.ToLower(strings.TrimSpace(query))
+	// 转义 LIKE 通配符，避免查询词中的 % _ \ 被当作通配符
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
 
-	// 构建 SQL 查询，利用拼音索引
-	// 匹配顺序：名称前缀 > 拼音首字母前缀 > 拼音全拼前缀 > 名称包含 > 拼音包含
+	// 粗筛：利用索引做前缀/包含匹配，精确排序由调用方 matchScore 完成
 	rows, err := db.conn.Query(`
 		SELECT path, name, pinyin_full, pinyin_first, id, updated_at
 		FROM apps
-		WHERE LOWER(name) LIKE ?
-		   OR LOWER(pinyin_first) LIKE ?
-		   OR LOWER(pinyin_full) LIKE ?
-		   OR LOWER(name) LIKE ?
-		   OR LOWER(pinyin_full) LIKE ?
-		ORDER BY
-			CASE WHEN LOWER(name) LIKE ? THEN 0
-			     WHEN LOWER(pinyin_first) LIKE ? THEN 1
-			     WHEN LOWER(pinyin_full) LIKE ? THEN 2
-			     WHEN LOWER(name) LIKE ? THEN 3
-			     ELSE 4
-			END,
-			name
+		WHERE name_lower LIKE ? ESCAPE '\'
+		   OR pinyin_first LIKE ? ESCAPE '\'
+		   OR pinyin_full LIKE ? ESCAPE '\'
 	`,
-		q+"%",
-		q+"%",
-		q+"%",
-		"%"+q+"%",
-		"%"+q+"%",
-		q+"%",
-		q+"%",
-		q+"%",
-		q+"%",
+		escaped+"%",
+		escaped+"%",
+		"%"+escaped+"%",
 	)
 	if err != nil {
 		return nil, err
@@ -73,15 +59,16 @@ type App struct {
 // SaveApp 保存或更新应用信息。
 func (db *DB) SaveApp(app *App) error {
 	_, err := db.conn.Exec(`
-		INSERT INTO apps (path, name, pinyin_full, pinyin_first, id, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO apps (path, name, name_lower, pinyin_full, pinyin_first, id, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(path) DO UPDATE SET
 			name = excluded.name,
+			name_lower = excluded.name_lower,
 			pinyin_full = excluded.pinyin_full,
 			pinyin_first = excluded.pinyin_first,
 			id = excluded.id,
 			updated_at = excluded.updated_at
-	`, app.Path, app.Name, app.PinyinFull, app.PinyinFirst, app.ID, NowUnix())
+	`, app.Path, app.Name, strings.ToLower(app.Name), app.PinyinFull, app.PinyinFirst, app.ID, NowUnix())
 	return err
 }
 
@@ -94,10 +81,11 @@ func (db *DB) SaveApps(apps []*App) error {
 	defer tx.Rollback()
 
 	stmt, err := tx.Prepare(`
-		INSERT INTO apps (path, name, pinyin_full, pinyin_first, id, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO apps (path, name, name_lower, pinyin_full, pinyin_first, id, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(path) DO UPDATE SET
 			name = excluded.name,
+			name_lower = excluded.name_lower,
 			pinyin_full = excluded.pinyin_full,
 			pinyin_first = excluded.pinyin_first,
 			id = excluded.id,
@@ -110,7 +98,7 @@ func (db *DB) SaveApps(apps []*App) error {
 
 	now := NowUnix()
 	for _, app := range apps {
-		if _, err := stmt.Exec(app.Path, app.Name, app.PinyinFull, app.PinyinFirst, app.ID, now); err != nil {
+		if _, err := stmt.Exec(app.Path, app.Name, strings.ToLower(app.Name), app.PinyinFull, app.PinyinFirst, app.ID, now); err != nil {
 			return fmt.Errorf("保存应用 %s 失败: %w", app.Name, err)
 		}
 	}

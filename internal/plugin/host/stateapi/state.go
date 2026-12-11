@@ -9,10 +9,10 @@ import (
 // StateManager 管理插件状态。
 type StateManager struct {
 	mu sync.RWMutex
-	
+
 	// 插件状态：pluginID -> state
 	states map[string]map[string]interface{}
-	
+
 	// 状态监听器：pluginID -> key -> []callback
 	listeners map[string]map[string][]func(interface{})
 }
@@ -29,12 +29,12 @@ func NewStateManager() *StateManager {
 func (m *StateManager) Get(pluginID, key string) (interface{}, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	
+
 	state, ok := m.states[pluginID]
 	if !ok {
 		return nil, false
 	}
-	
+
 	value, ok := state[key]
 	return value, ok
 }
@@ -42,18 +42,18 @@ func (m *StateManager) Get(pluginID, key string) (interface{}, bool) {
 // Set 设置状态值。
 func (m *StateManager) Set(pluginID, key string, value interface{}) {
 	m.mu.Lock()
-	
+
 	// 确保状态 map 存在
 	if _, ok := m.states[pluginID]; !ok {
 		m.states[pluginID] = make(map[string]interface{})
 	}
-	
+
 	m.states[pluginID][key] = value
-	
+
 	// 获取监听器
 	listeners := m.listeners[pluginID][key]
 	m.mu.Unlock()
-	
+
 	// 触发监听器
 	for _, cb := range listeners {
 		go cb(value)
@@ -63,11 +63,11 @@ func (m *StateManager) Set(pluginID, key string, value interface{}) {
 // Delete 删除状态值。
 func (m *StateManager) Delete(pluginID, key string) {
 	m.mu.Lock()
-	
+
 	if state, ok := m.states[pluginID]; ok {
 		delete(state, key)
 	}
-	
+
 	m.mu.Unlock()
 }
 
@@ -75,18 +75,18 @@ func (m *StateManager) Delete(pluginID, key string) {
 func (m *StateManager) GetAll(pluginID string) map[string]interface{} {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	
+
 	state, ok := m.states[pluginID]
 	if !ok {
 		return nil
 	}
-	
+
 	// 返回副本
 	result := make(map[string]interface{})
 	for k, v := range state {
 		result[k] = v
 	}
-	
+
 	return result
 }
 
@@ -109,11 +109,11 @@ func (m *StateManager) Clear(pluginID string) {
 func (m *StateManager) On(pluginID, key string, callback func(interface{})) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	if _, ok := m.listeners[pluginID]; !ok {
 		m.listeners[pluginID] = make(map[string][]func(interface{}))
 	}
-	
+
 	m.listeners[pluginID][key] = append(m.listeners[pluginID][key], callback)
 }
 
@@ -121,7 +121,7 @@ func (m *StateManager) On(pluginID, key string, callback func(interface{})) {
 func (m *StateManager) Off(pluginID, key string, callback func(interface{})) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	
+
 	if listeners, ok := m.listeners[pluginID]; ok {
 		if callbacks, ok := listeners[key]; ok {
 			for i, cb := range callbacks {
@@ -141,23 +141,23 @@ func (m *StateManager) Patch(pluginID string, patchJSON []byte) error {
 	if err := json.Unmarshal(patchJSON, &patch); err != nil {
 		return err
 	}
-	
+
 	m.mu.Lock()
-	
+
 	// 确保状态 map 存在
 	if _, ok := m.states[pluginID]; !ok {
 		m.states[pluginID] = make(map[string]interface{})
 	}
-	
+
 	// 应用补丁
 	applyPatch(m.states[pluginID], patch)
-	
+
 	// 收集变化的 key
 	changedKeys := make([]string, 0, len(patch))
 	for k := range patch {
 		changedKeys = append(changedKeys, k)
 	}
-	
+
 	// 获取监听器
 	listeners := make(map[string][]func(interface{}))
 	for _, key := range changedKeys {
@@ -165,9 +165,9 @@ func (m *StateManager) Patch(pluginID string, patchJSON []byte) error {
 			listeners[key] = keyListeners
 		}
 	}
-	
+
 	m.mu.Unlock()
-	
+
 	// 触发监听器
 	for key, value := range patch {
 		if callbacks, ok := listeners[key]; ok {
@@ -176,7 +176,7 @@ func (m *StateManager) Patch(pluginID string, patchJSON []byte) error {
 			}
 		}
 	}
-	
+
 	return nil
 }
 
@@ -214,7 +214,7 @@ func (m *StateManager) FromJSON(pluginID string, data []byte) error {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return err
 	}
-	
+
 	m.SetAll(pluginID, state)
 	return nil
 }

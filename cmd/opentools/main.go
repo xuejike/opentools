@@ -3,7 +3,7 @@
 package main
 
 import (
-	"log"
+	"github.com/xuejike/opentools/internal/logx"
 
 	"github.com/egoist/mygo"
 	"github.com/xuejike/opentools/internal/shell"
@@ -19,7 +19,7 @@ func main() {
 	// 初始化存储
 	db, err := store.Open()
 	if err != nil {
-		log.Fatalf("打开数据库失败: %v", err)
+		logx.Fatalf("打开数据库失败: %v", err)
 	}
 	defer db.Close()
 
@@ -40,6 +40,6 @@ func main() {
 
 	// 运行事件循环
 	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
+		logx.Fatal(err)
 	}
 }

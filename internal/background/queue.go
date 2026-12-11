@@ -10,19 +10,19 @@ import (
 type Event struct {
 	// 事件类型
 	Type string
-	
+
 	// 目标插件 ID
 	Target string
-	
+
 	// 事件数据
 	Data interface{}
-	
+
 	// 时间戳
 	Timestamp time.Time
-	
+
 	// 是否可合并
 	Mergeable bool
-	
+
 	// 合并键
 	MergeKey string
 }
@@ -30,13 +30,13 @@ type Event struct {
 // EventQueue 事件队列。
 type EventQueue struct {
 	mu sync.Mutex
-	
+
 	// 队列
 	events []*Event
-	
+
 	// 最大容量
 	maxSize int
-	
+
 	// 合并索引
 	mergeIndex map[string]int
 }
@@ -54,7 +54,7 @@ func NewEventQueue(maxSize int) *EventQueue {
 func (q *EventQueue) Push(event *Event) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	
+
 	// 检查是否可合并
 	if event.Mergeable && event.MergeKey != "" {
 		if idx, exists := q.mergeIndex[event.MergeKey]; exists {
@@ -65,7 +65,7 @@ func (q *EventQueue) Push(event *Event) bool {
 		// 记录索引
 		q.mergeIndex[event.MergeKey] = len(q.events)
 	}
-	
+
 	// 检查容量
 	if len(q.events) >= q.maxSize {
 		// 丢弃最旧的事件
@@ -79,7 +79,7 @@ func (q *EventQueue) Push(event *Event) bool {
 			}
 		}
 	}
-	
+
 	q.events = append(q.events, event)
 	return true
 }
@@ -88,14 +88,14 @@ func (q *EventQueue) Push(event *Event) bool {
 func (q *EventQueue) Pop() *Event {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	
+
 	if len(q.events) == 0 {
 		return nil
 	}
-	
+
 	event := q.events[0]
 	q.events = q.events[1:]
-	
+
 	// 更新合并索引
 	if event.Mergeable && event.MergeKey != "" {
 		delete(q.mergeIndex, event.MergeKey)
@@ -107,7 +107,7 @@ func (q *EventQueue) Pop() *Event {
 			delete(q.mergeIndex, k)
 		}
 	}
-	
+
 	return event
 }
 
@@ -115,11 +115,11 @@ func (q *EventQueue) Pop() *Event {
 func (q *EventQueue) PopAll() []*Event {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	
+
 	events := q.events
 	q.events = make([]*Event, 0, q.maxSize)
 	q.mergeIndex = make(map[string]int)
-	
+
 	return events
 }
 
@@ -134,7 +134,7 @@ func (q *EventQueue) Len() int {
 func (q *EventQueue) Clear() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	
+
 	q.events = make([]*Event, 0, q.maxSize)
 	q.mergeIndex = make(map[string]int)
 }
@@ -143,7 +143,7 @@ func (q *EventQueue) Clear() {
 func (q *EventQueue) Peek() *Event {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	
+
 	if len(q.events) == 0 {
 		return nil
 	}

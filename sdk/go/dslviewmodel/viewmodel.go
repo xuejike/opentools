@@ -50,8 +50,8 @@ type FieldDef struct {
 
 // ComputedDef 计算属性定义。
 type ComputedDef struct {
-	Name       string
-	Compute    func(vm *DSLViewModel) interface{}
+	Name         string
+	Compute      func(vm *DSLViewModel) interface{}
 	Dependencies []string // 依赖的字段名
 }
 

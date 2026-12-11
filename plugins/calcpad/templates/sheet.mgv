@@ -1,0 +1,50 @@
+<!--
+  计算稿纸界面。状态由 wasm 插件提交（见 plugin.json 的 ui.state）：
+  text（多行输入）、sheetName、sheets（稿纸列表）、rows（逐行结果）、rowCount。
+  以 # 或 // 开头的行是注释，不产生结果。
+-->
+<template name="calcpad">
+  <column grow="1">
+    <!-- 稿纸栏 -->
+    <row padding="8 12" gap="8" align="center" :background="theme.surfaceHover">
+      <row v-for="(s, i) in sheets" :key="s.name" padding="4 10" radius="6" :background="s.active ? theme.surface : 'transparent'" @click="selectSheet(i)">
+        <text font-size="12" :bold="s.active">{{ s.name }}</text>
+      </row>
+      <button variant="ghost" @click="newSheet">新建</button>
+      <spacer />
+      <text-input v-model="sheetName" bare font-size="12" placeholder="稿纸名称" />
+      <button variant="ghost" @click="deleteSheet">删除</button>
+    </row>
+
+    <divider />
+
+    <!-- 编辑区 -->
+    <row grow="1">
+      <column grow="1">
+        <text-area v-model="text" grow="1" monospace placeholder="每行一个算式，如：&#10;单价 = 86&#10;单价 * 45 + 10%" />
+      </column>
+
+      <divider />
+
+      <column grow="1">
+        <scroll grow="1">
+          <column padding="8 12" gap="4">
+            <text v-if="rowCount == 0" font-size="12" :color="theme.textMuted">在左侧输入算式，结果实时显示在这里</text>
+            <row v-for="(r, i) in rows" :key="r.n" gap="8" align="center" @click="copyResult(r.result)">
+              <text font-size="11" :color="theme.textMuted">{{ r.n }}</text>
+              <text font-size="13" grow="1">{{ r.expr }}</text>
+              <text v-if="r.ok" font-size="13" bold :color="theme.accent">= {{ r.result }}</text>
+              <text v-else font-size="12" color="#ef4444">{{ r.error }}</text>
+            </row>
+          </column>
+        </scroll>
+      </column>
+    </row>
+
+    <divider />
+
+    <row padding="8 16" height="30" gap="16" align="center" :background="theme.surface">
+      <text font-size="11" :color="theme.textMuted">点击结果可复制 · # 或 // 开头为注释 · 内容保存在本地</text>
+    </row>
+  </column>
+</template>

@@ -19,13 +19,13 @@ var (
 // ClipboardAPI 剪贴板 API。
 type ClipboardAPI struct {
 	mu sync.RWMutex
-	
+
 	// 当前内容
 	content *ClipboardContent
-	
+
 	// 变更监听器
 	listeners []func(*ClipboardContent)
-	
+
 	// 保密过滤器
 	secretFilter func(string) bool
 }
@@ -34,16 +34,16 @@ type ClipboardAPI struct {
 type ClipboardContent struct {
 	// 文本内容
 	Text string
-	
+
 	// HTML 内容
 	HTML string
-	
+
 	// 图片路径
 	ImagePath string
-	
+
 	// 时间戳
 	Timestamp time.Time
-	
+
 	// 来源插件
 	Source string
 }
@@ -59,47 +59,47 @@ func NewClipboardAPI() *ClipboardAPI {
 func (c *ClipboardAPI) Read() (string, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	
+
 	if c.content == nil {
 		return "", nil
 	}
-	
+
 	// 检查保密过滤
 	if c.secretFilter != nil && c.secretFilter(c.content.Text) {
 		return "[保密内容]", nil
 	}
-	
+
 	return c.content.Text, nil
 }
 
 // Write 写入剪贴板文本。
 func (c *ClipboardAPI) Write(text string, source string) error {
 	c.mu.Lock()
-	
+
 	content := &ClipboardContent{
 		Text:      text,
 		Timestamp: time.Now(),
 		Source:    source,
 	}
-	
+
 	c.content = content
 	listeners := make([]func(*ClipboardContent), len(c.listeners))
 	copy(listeners, c.listeners)
-	
+
 	c.mu.Unlock()
-	
+
 	// 通知监听器
 	for _, listener := range listeners {
 		go listener(content)
 	}
-	
+
 	return nil
 }
 
 // WriteMulti 写入多格式内容。
 func (c *ClipboardAPI) WriteMulti(text, html, imagePath string, source string) error {
 	c.mu.Lock()
-	
+
 	content := &ClipboardContent{
 		Text:      text,
 		HTML:      html,
@@ -107,18 +107,18 @@ func (c *ClipboardAPI) WriteMulti(text, html, imagePath string, source string) e
 		Timestamp: time.Now(),
 		Source:    source,
 	}
-	
+
 	c.content = content
 	listeners := make([]func(*ClipboardContent), len(c.listeners))
 	copy(listeners, c.listeners)
-	
+
 	c.mu.Unlock()
-	
+
 	// 通知监听器
 	for _, listener := range listeners {
 		go listener(content)
 	}
-	
+
 	return nil
 }
 
@@ -126,7 +126,7 @@ func (c *ClipboardAPI) WriteMulti(text, html, imagePath string, source string) e
 func (c *ClipboardAPI) OnChange(listener func(*ClipboardContent)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	
+
 	c.listeners = append(c.listeners, listener)
 }
 
@@ -134,7 +134,7 @@ func (c *ClipboardAPI) OnChange(listener func(*ClipboardContent)) {
 func (c *ClipboardAPI) SetSecretFilter(filter func(string) bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	
+
 	c.secretFilter = filter
 }
 
@@ -142,11 +142,11 @@ func (c *ClipboardAPI) SetSecretFilter(filter func(string) bool) {
 func (c *ClipboardAPI) GetContent() *ClipboardContent {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	
+
 	if c.content == nil {
 		return nil
 	}
-	
+
 	// 返回副本
 	return &ClipboardContent{
 		Text:      c.content.Text,
@@ -160,10 +160,10 @@ func (c *ClipboardAPI) GetContent() *ClipboardContent {
 // ShortcutAPI 快捷键 API。
 type ShortcutAPI struct {
 	mu sync.RWMutex
-	
+
 	// 已注册的快捷键
 	shortcuts map[string]*Shortcut
-	
+
 	// 冲突检测
 	conflicts map[string]string // key -> pluginID
 }
@@ -172,13 +172,13 @@ type ShortcutAPI struct {
 type Shortcut struct {
 	// 快捷键组合
 	Key string
-	
+
 	// 插件 ID
 	PluginID string
-	
+
 	// 回调
 	Callback func()
-	
+
 	// 描述
 	Description string
 }
@@ -195,12 +195,12 @@ func NewShortcutAPI() *ShortcutAPI {
 func (s *ShortcutAPI) Register(key, pluginID string, callback func(), description string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	// 检查冲突
 	if existing, exists := s.conflicts[key]; exists && existing != pluginID {
 		return ErrShortcutConflict
 	}
-	
+
 	s.shortcuts[key] = &Shortcut{
 		Key:         key,
 		PluginID:    pluginID,
@@ -208,7 +208,7 @@ func (s *ShortcutAPI) Register(key, pluginID string, callback func(), descriptio
 		Description: description,
 	}
 	s.conflicts[key] = pluginID
-	
+
 	return nil
 }
 
@@ -216,19 +216,19 @@ func (s *ShortcutAPI) Register(key, pluginID string, callback func(), descriptio
 func (s *ShortcutAPI) Unregister(key, pluginID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	shortcut, exists := s.shortcuts[key]
 	if !exists {
 		return nil
 	}
-	
+
 	if shortcut.PluginID != pluginID {
 		return ErrShortcutConflict
 	}
-	
+
 	delete(s.shortcuts, key)
 	delete(s.conflicts, key)
-	
+
 	return nil
 }
 
@@ -236,7 +236,7 @@ func (s *ShortcutAPI) Unregister(key, pluginID string) error {
 func (s *ShortcutAPI) UnregisterAll(pluginID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	for key, shortcut := range s.shortcuts {
 		if shortcut.PluginID == pluginID {
 			delete(s.shortcuts, key)
@@ -250,11 +250,11 @@ func (s *ShortcutAPI) Trigger(key string) bool {
 	s.mu.RLock()
 	shortcut, exists := s.shortcuts[key]
 	s.mu.RUnlock()
-	
+
 	if !exists || shortcut.Callback == nil {
 		return false
 	}
-	
+
 	go shortcut.Callback()
 	return true
 }
@@ -263,7 +263,7 @@ func (s *ShortcutAPI) Trigger(key string) bool {
 func (s *ShortcutAPI) ListShortcuts(pluginID string) []*Shortcut {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	
+
 	var result []*Shortcut
 	for _, shortcut := range s.shortcuts {
 		if shortcut.PluginID == pluginID {
@@ -276,10 +276,10 @@ func (s *ShortcutAPI) ListShortcuts(pluginID string) []*Shortcut {
 // TimerAPI 定时器 API。
 type TimerAPI struct {
 	mu sync.RWMutex
-	
+
 	// 定时器
 	timers map[string]*Timer
-	
+
 	// 上下文
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -309,9 +309,9 @@ func NewTimerAPI() *TimerAPI {
 func (t *TimerAPI) After(id, pluginID string, duration time.Duration, callback func()) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	ctx, cancel := context.WithCancel(t.ctx)
-	
+
 	timer := &Timer{
 		ID:       id,
 		PluginID: pluginID,
@@ -320,9 +320,9 @@ func (t *TimerAPI) After(id, pluginID string, duration time.Duration, callback f
 		Callback: callback,
 		Cancel:   cancel,
 	}
-	
+
 	t.timers[id] = timer
-	
+
 	go func() {
 		select {
 		case <-time.After(duration):
@@ -334,7 +334,7 @@ func (t *TimerAPI) After(id, pluginID string, duration time.Duration, callback f
 			// 取消
 		}
 	}()
-	
+
 	return nil
 }
 
@@ -342,9 +342,9 @@ func (t *TimerAPI) After(id, pluginID string, duration time.Duration, callback f
 func (t *TimerAPI) Every(id, pluginID string, duration time.Duration, callback func()) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	ctx, cancel := context.WithCancel(t.ctx)
-	
+
 	timer := &Timer{
 		ID:       id,
 		PluginID: pluginID,
@@ -353,13 +353,13 @@ func (t *TimerAPI) Every(id, pluginID string, duration time.Duration, callback f
 		Callback: callback,
 		Cancel:   cancel,
 	}
-	
+
 	t.timers[id] = timer
-	
+
 	go func() {
 		ticker := time.NewTicker(duration)
 		defer ticker.Stop()
-		
+
 		for {
 			select {
 			case <-ticker.C:
@@ -375,7 +375,7 @@ func (t *TimerAPI) Every(id, pluginID string, duration time.Duration, callback f
 			}
 		}
 	}()
-	
+
 	return nil
 }
 
@@ -383,15 +383,15 @@ func (t *TimerAPI) Every(id, pluginID string, duration time.Duration, callback f
 func (t *TimerAPI) Cancel(id string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	timer, exists := t.timers[id]
 	if !exists {
 		return ErrTimerNotFound
 	}
-	
+
 	timer.Cancel()
 	delete(t.timers, id)
-	
+
 	return nil
 }
 
@@ -399,7 +399,7 @@ func (t *TimerAPI) Cancel(id string) error {
 func (t *TimerAPI) CancelAll(pluginID string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	for id, timer := range t.timers {
 		if timer.PluginID == pluginID {
 			timer.Cancel()
@@ -412,7 +412,7 @@ func (t *TimerAPI) CancelAll(pluginID string) {
 func (t *TimerAPI) ListTimers(pluginID string) []*Timer {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	
+
 	var result []*Timer
 	for _, timer := range t.timers {
 		if timer.PluginID == pluginID {

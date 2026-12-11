@@ -3,6 +3,7 @@ package host
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"sync"
@@ -21,10 +22,10 @@ import (
 // FullDispatcher 宿主 API 分发器。
 type FullDispatcher struct {
 	mu sync.RWMutex
-	
+
 	// 权限管理器
 	permMgr *permission.PermissionManager
-	
+
 	// 各模块管理器
 	db     *dbapi.DBManager
 	fs     *fsapi.FSManager
@@ -33,10 +34,10 @@ type FullDispatcher struct {
 	app    *appapi.AppManager
 	window *windowapi.WindowManager
 	state  *stateapi.StateManager
-	
+
 	// 方法注册表
 	methods map[string]*Method
-	
+
 	// 调用统计
 	callCounts map[string]int
 	callReset  time.Time
@@ -56,19 +57,19 @@ func NewDispatcher(dataDir string, permMgr *permission.PermissionManager) (*Full
 	if err != nil {
 		return nil, fmt.Errorf("初始化数据库失败: %w", err)
 	}
-	
+
 	fs, err := fsapi.NewFSManager(dataDir+"/fs", 16*1024*1024) // 16MB 限制
 	if err != nil {
 		return nil, fmt.Errorf("初始化文件系统失败: %w", err)
 	}
-	
+
 	net := netapi.NewNetManager(16*1024*1024, 30*time.Second) // 16MB 限制，30s 超时
-	
+
 	system := systemapi.NewSystemManager()
 	app := appapi.NewAppManager("0.1.0", "zh-CN", "light")
 	window := windowapi.NewWindowManager()
 	state := stateapi.NewStateManager()
-	
+
 	d := &FullDispatcher{
 		permMgr:    permMgr,
 		db:         db,
@@ -82,10 +83,10 @@ func NewDispatcher(dataDir string, permMgr *permission.PermissionManager) (*Full
 		callCounts: make(map[string]int),
 		callReset:  time.Now().Add(time.Second),
 	}
-	
+
 	// 注册所有方法
 	d.registerMethods()
-	
+
 	return d, nil
 }
 
@@ -112,7 +113,7 @@ func (d *FullDispatcher) registerMethods() {
 		Permission: "db",
 		Handler:    d.handleDbKvGet,
 	})
-	
+
 	// ot.fs 模块
 	d.Register(&Method{
 		Name:       "fs.read",
@@ -134,14 +135,14 @@ func (d *FullDispatcher) registerMethods() {
 		Permission: "fs",
 		Handler:    d.handleFsDelete,
 	})
-	
+
 	// ot.net 模块
 	d.Register(&Method{
 		Name:       "net.fetch",
 		Permission: "net",
 		Handler:    d.handleNetFetch,
 	})
-	
+
 	// ot.system 模块
 	d.Register(&Method{
 		Name:       "system.open",
@@ -158,7 +159,7 @@ func (d *FullDispatcher) registerMethods() {
 		Permission: "clipboard",
 		Handler:    d.handleSystemPaste,
 	})
-	
+
 	// ot.app 模块
 	d.Register(&Method{
 		Name:       "app.version",
@@ -185,7 +186,7 @@ func (d *FullDispatcher) registerMethods() {
 		Permission: "",
 		Handler:    d.handleAppNewId,
 	})
-	
+
 	// ot.window 模块
 	d.Register(&Method{
 		Name:       "window.setTitle",
@@ -197,7 +198,7 @@ func (d *FullDispatcher) registerMethods() {
 		Permission: "",
 		Handler:    d.handleWindowSetSubInput,
 	})
-	
+
 	// ot.state 模块
 	d.Register(&Method{
 		Name:       "state.get",
@@ -228,23 +229,23 @@ func (d *FullDispatcher) Dispatch(ctx context.Context, pluginID, method string, 
 	d.mu.RLock()
 	m, ok := d.methods[method]
 	d.mu.RUnlock()
-	
+
 	if !ok {
 		return nil, fmt.Errorf("未知方法: %s", method)
 	}
-	
+
 	// 检查权限
 	if m.Permission != "" {
 		if err := d.permMgr.Check(pluginID, m.Permission); err != nil {
 			return nil, err
 		}
 	}
-	
+
 	// 检查调用频率
 	if !d.checkRateLimit(pluginID) {
 		return nil, fmt.Errorf("调用频率超限")
 	}
-	
+
 	// 执行方法
 	return m.Handler(ctx, pluginID, args)
 }
@@ -253,18 +254,18 @@ func (d *FullDispatcher) Dispatch(ctx context.Context, pluginID, method string, 
 func (d *FullDispatcher) checkRateLimit(pluginID string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	
+
 	now := time.Now()
 	if now.After(d.callReset) {
 		d.callCounts = make(map[string]int)
 		d.callReset = now.Add(time.Second)
 	}
-	
+
 	count := d.callCounts[pluginID]
 	if count >= 1000 { // 每秒 1000 次
 		return false
 	}
-	
+
 	d.callCounts[pluginID] = count + 1
 	return true
 }
@@ -295,12 +296,12 @@ func (d *FullDispatcher) handleDbExec(ctx context.Context, pluginID string, args
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	affected, err := d.db.Exec(pluginID, req.SQL, req.Args...)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{
 		"affected": affected,
 	}, nil
@@ -314,17 +315,17 @@ func (d *FullDispatcher) handleDbQuery(ctx context.Context, pluginID string, arg
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	data, err := d.db.Query(pluginID, req.SQL, req.Args...)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	var result []interface{}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, err
 	}
-	
+
 	return result, nil
 }
 
@@ -336,11 +337,11 @@ func (d *FullDispatcher) handleDbKvSet(ctx context.Context, pluginID string, arg
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if err := d.db.KVSet(pluginID, req.Key, req.Value); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
@@ -351,12 +352,12 @@ func (d *FullDispatcher) handleDbKvGet(ctx context.Context, pluginID string, arg
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	value, err := d.db.KVGet(pluginID, req.Key)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"value": value}, nil
 }
 
@@ -367,12 +368,12 @@ func (d *FullDispatcher) handleFsRead(ctx context.Context, pluginID string, args
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	data, err := d.fs.Read(pluginID, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{
 		"data": string(data),
 	}, nil
@@ -386,11 +387,11 @@ func (d *FullDispatcher) handleFsWrite(ctx context.Context, pluginID string, arg
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if err := d.fs.Write(pluginID, req.Path, []byte(req.Data)); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
@@ -401,12 +402,12 @@ func (d *FullDispatcher) handleFsList(ctx context.Context, pluginID string, args
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	files, err := d.fs.List(pluginID, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return files, nil
 }
 
@@ -417,40 +418,60 @@ func (d *FullDispatcher) handleFsDelete(ctx context.Context, pluginID string, ar
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if err := d.fs.Delete(pluginID, req.Path); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
 func (d *FullDispatcher) handleNetFetch(ctx context.Context, pluginID string, args json.RawMessage) (interface{}, error) {
 	var req struct {
-		URL     string            `json:"url"`
-		Method  string            `json:"method"`
-		Headers map[string]string `json:"headers"`
-		Body    string            `json:"body"`
+		URL        string            `json:"url"`
+		Method     string            `json:"method"`
+		Headers    map[string]string `json:"headers"`
+		Body       string            `json:"body"`
+		BodyBase64 string            `json:"bodyBase64"` // 二进制请求体（优先于 body）
 	}
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if req.Method == "" {
 		req.Method = "GET"
 	}
-	
-	resp, err := d.net.Fetch(ctx, pluginID, req.Method, req.URL, req.Headers, []byte(req.Body))
+
+	body := []byte(req.Body)
+	if req.BodyBase64 != "" {
+		b, err := base64.StdEncoding.DecodeString(req.BodyBase64)
+		if err != nil {
+			return nil, fmt.Errorf("bodyBase64 无效: %w", err)
+		}
+		body = b
+	}
+
+	resp, err := d.net.Fetch(ctx, pluginID, req.Method, req.URL, req.Headers, body)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{
 		"status":     resp.Status,
 		"statusCode": resp.StatusCode,
 		"headers":    resp.Headers,
 		"body":       string(resp.Body),
+		// 二进制响应（如加密数据）用 base64 取回，body 里的字符串会损坏非 UTF-8 字节
+		"bodyBase64": base64.StdEncoding.EncodeToString(resp.Body),
 	}, nil
+}
+
+// DB 返回插件数据库管理器（供 host.data.* 使用）。
+func (d *FullDispatcher) DB() *dbapi.DBManager { return d.db }
+
+// SetNetDomainResolver 设置各插件允许访问的域名来源（通常来自已授予的 net:<host> 权限）。
+func (d *FullDispatcher) SetNetDomainResolver(fn func(pluginID string) []string) {
+	d.net.SetDomainResolver(fn)
 }
 
 func (d *FullDispatcher) handleSystemOpen(ctx context.Context, pluginID string, args json.RawMessage) (interface{}, error) {
@@ -460,11 +481,11 @@ func (d *FullDispatcher) handleSystemOpen(ctx context.Context, pluginID string, 
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if err := d.system.Open(req.URL); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
@@ -476,11 +497,11 @@ func (d *FullDispatcher) handleSystemNotify(ctx context.Context, pluginID string
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if err := d.system.Notify(req.Title, req.Message); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
@@ -491,11 +512,11 @@ func (d *FullDispatcher) handleSystemPaste(ctx context.Context, pluginID string,
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if err := d.system.Paste(req.Text); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
@@ -524,7 +545,7 @@ func (d *FullDispatcher) handleAppHas(ctx context.Context, pluginID string, args
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{
 		"has": d.app.Has(req.Feature),
 	}, nil
@@ -543,7 +564,7 @@ func (d *FullDispatcher) handleWindowSetTitle(ctx context.Context, pluginID stri
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	d.window.SetTitle(req.Title)
 	return map[string]interface{}{"ok": true}, nil
 }
@@ -555,13 +576,13 @@ func (d *FullDispatcher) handleWindowSetSubInput(ctx context.Context, pluginID s
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	if req.Placeholder == "" {
 		d.window.DisableSubInput()
 	} else {
 		d.window.SetSubInput(req.Placeholder)
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }
 
@@ -572,12 +593,12 @@ func (d *FullDispatcher) handleStateGet(ctx context.Context, pluginID string, ar
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	value, ok := d.state.Get(pluginID, req.Key)
 	if !ok {
 		return map[string]interface{}{"value": nil}, nil
 	}
-	
+
 	return map[string]interface{}{"value": value}, nil
 }
 
@@ -589,7 +610,7 @@ func (d *FullDispatcher) handleStateSet(ctx context.Context, pluginID string, ar
 	if err := json.Unmarshal(args, &req); err != nil {
 		return nil, err
 	}
-	
+
 	d.state.Set(pluginID, req.Key, req.Value)
 	return map[string]interface{}{"ok": true}, nil
 }
@@ -598,6 +619,6 @@ func (d *FullDispatcher) handleStatePatch(ctx context.Context, pluginID string, 
 	if err := d.state.Patch(pluginID, args); err != nil {
 		return nil, err
 	}
-	
+
 	return map[string]interface{}{"ok": true}, nil
 }

@@ -25,13 +25,16 @@ var (
 type NetManager struct {
 	// 插件允许的域名：pluginID -> []domain
 	domains map[string][]string
-	
+
+	// 动态域名来源；非 nil 时覆盖 domains
+	resolver func(pluginID string) []string
+
 	// HTTP 客户端
 	client *http.Client
-	
+
 	// 最大响应大小（16MB）
 	maxResponseSize int64
-	
+
 	// 请求超时
 	timeout time.Duration
 }
@@ -57,6 +60,12 @@ func (m *NetManager) SetDomains(pluginID string, domains []string) {
 	m.domains[pluginID] = domains
 }
 
+// SetDomainResolver 设置动态域名来源。设置后以它为准（通常读取已授予的 net:<host> 权限），
+// 用户撤销权限立即生效，不需要重新设置白名单。
+func (m *NetManager) SetDomainResolver(fn func(pluginID string) []string) {
+	m.resolver = fn
+}
+
 // GetDomains 获取插件允许的域名。
 func (m *NetManager) GetDomains(pluginID string) []string {
 	return m.domains[pluginID]
@@ -65,6 +74,14 @@ func (m *NetManager) GetDomains(pluginID string) []string {
 // CheckDomain 检查域名是否在白名单中。
 func (m *NetManager) CheckDomain(pluginID, domain string) bool {
 	allowed := m.domains[pluginID]
+	if m.resolver != nil {
+		allowed = m.resolver(pluginID)
+	}
+	// 带端口的 Host（如 dav.example.com:8443）同时按完整值和纯主机名匹配
+	hostOnly := domain
+	if h, _, ok := strings.Cut(domain, ":"); ok {
+		hostOnly = h
+	}
 	for _, d := range allowed {
 		// 支持通配符匹配
 		if d == "*" {
@@ -73,12 +90,12 @@ func (m *NetManager) CheckDomain(pluginID, domain string) bool {
 		// 支持子域名匹配
 		if strings.HasPrefix(d, "*.") {
 			suffix := d[1:] // ".example.com"
-			if domain == d[2:] || strings.HasSuffix(domain, suffix) {
+			if hostOnly == d[2:] || strings.HasSuffix(hostOnly, suffix) {
 				return true
 			}
 		}
 		// 精确匹配
-		if d == domain {
+		if d == domain || d == hostOnly {
 			return true
 		}
 	}
@@ -92,29 +109,29 @@ func (m *NetManager) Fetch(ctx context.Context, pluginID, method, urlStr string,
 	if err != nil {
 		return nil, ErrInvalidURL
 	}
-	
+
 	// 检查域名
 	if !m.CheckDomain(pluginID, parsedURL.Host) {
 		return nil, ErrDomainNotAllowed
 	}
-	
+
 	// 创建请求
 	req, err := http.NewRequestWithContext(ctx, method, urlStr, nil)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 设置请求体
 	if body != nil {
 		req.Body = io.NopCloser(strings.NewReader(string(body)))
 		req.ContentLength = int64(len(body))
 	}
-	
+
 	// 设置请求头
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	
+
 	// 执行请求
 	resp, err := m.client.Do(req)
 	if err != nil {
@@ -124,7 +141,7 @@ func (m *NetManager) Fetch(ctx context.Context, pluginID, method, urlStr string,
 		return nil, err
 	}
 	defer resp.Body.Close()
-	
+
 	// 处理重定向
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		location := resp.Header.Get("Location")
@@ -134,23 +151,23 @@ func (m *NetManager) Fetch(ctx context.Context, pluginID, method, urlStr string,
 			if err != nil {
 				return nil, ErrInvalidURL
 			}
-			
+
 			// 相对路径
 			if redirectURL.Host == "" {
 				redirectURL.Host = parsedURL.Host
 				redirectURL.Scheme = parsedURL.Scheme
 			}
-			
+
 			// 检查重定向域名
 			if !m.CheckDomain(pluginID, redirectURL.Host) {
 				return nil, ErrRedirectBlocked
 			}
-			
+
 			// 递归处理重定向（最多 10 次）
 			return m.handleRedirect(ctx, pluginID, method, redirectURL.String(), headers, body, 10)
 		}
 	}
-	
+
 	// 读取响应
 	return m.readResponse(resp)
 }
@@ -160,27 +177,27 @@ func (m *NetManager) handleRedirect(ctx context.Context, pluginID, method, urlSt
 	if maxRedirects <= 0 {
 		return nil, errors.New("too many redirects")
 	}
-	
+
 	req, err := http.NewRequestWithContext(ctx, method, urlStr, nil)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if body != nil {
 		req.Body = io.NopCloser(strings.NewReader(string(body)))
 		req.ContentLength = int64(len(body))
 	}
-	
+
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	
+
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	
+
 	// 继续处理重定向
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		location := resp.Header.Get("Location")
@@ -189,15 +206,15 @@ func (m *NetManager) handleRedirect(ctx context.Context, pluginID, method, urlSt
 			if err != nil {
 				return nil, ErrInvalidURL
 			}
-			
+
 			if !m.CheckDomain(pluginID, redirectURL.Host) {
 				return nil, ErrRedirectBlocked
 			}
-			
+
 			return m.handleRedirect(ctx, pluginID, method, redirectURL.String(), headers, body, maxRedirects-1)
 		}
 	}
-	
+
 	return m.readResponse(resp)
 }
 
@@ -207,19 +224,19 @@ func (m *NetManager) readResponse(resp *http.Response) (*Response, error) {
 	if resp.ContentLength > m.maxResponseSize {
 		return nil, ErrResponseTooLarge
 	}
-	
+
 	// 限制读取大小
 	limitedReader := io.LimitReader(resp.Body, m.maxResponseSize+1)
 	body, err := io.ReadAll(limitedReader)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 检查实际大小
 	if int64(len(body)) > m.maxResponseSize {
 		return nil, ErrResponseTooLarge
 	}
-	
+
 	// 构建响应
 	result := &Response{
 		Status:     resp.Status,
@@ -227,13 +244,13 @@ func (m *NetManager) readResponse(resp *http.Response) (*Response, error) {
 		Headers:    make(map[string]string),
 		Body:       body,
 	}
-	
+
 	for k, v := range resp.Header {
 		if len(v) > 0 {
 			result.Headers[k] = v[0]
 		}
 	}
-	
+
 	return result, nil
 }
 
@@ -259,12 +276,12 @@ func (m *NetManager) CreateWebSocket(ctx context.Context, pluginID, urlStr strin
 	if err != nil {
 		return nil, ErrInvalidURL
 	}
-	
+
 	// 检查域名
 	if !m.CheckDomain(pluginID, parsedURL.Host) {
 		return nil, ErrDomainNotAllowed
 	}
-	
+
 	// TODO: 实现 WebSocket 连接
 	return &WebSocket{
 		ID:     generateID(),
@@ -285,12 +302,12 @@ func ValidateURL(urlStr string) error {
 	if err != nil {
 		return ErrInvalidURL
 	}
-	
+
 	// 检查是否是 HTTP/HTTPS
 	if !strings.HasPrefix(urlStr, "http://") && !strings.HasPrefix(urlStr, "https://") {
 		return ErrInvalidURL
 	}
-	
+
 	return nil
 }
 
@@ -300,7 +317,7 @@ func ExtractDomain(urlStr string) (string, error) {
 	if err := ValidateURL(urlStr); err != nil {
 		return "", err
 	}
-	
+
 	parsedURL, err := url.Parse(urlStr)
 	if err != nil {
 		return "", ErrInvalidURL
@@ -314,7 +331,7 @@ func MatchDomainPattern(pattern, domain string) bool {
 	if pattern == "*" {
 		return true
 	}
-	
+
 	// 支持子域名通配符
 	if strings.HasPrefix(pattern, "*.") {
 		suffix := pattern[1:] // ".example.com"
@@ -322,7 +339,7 @@ func MatchDomainPattern(pattern, domain string) bool {
 			return true
 		}
 	}
-	
+
 	// 精确匹配
 	return pattern == domain
 }

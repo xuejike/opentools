@@ -12,10 +12,10 @@ import (
 type ViewModel interface {
 	// GetState 获取当前状态。
 	GetState() map[string]interface{}
-	
+
 	// ApplyPatch 应用状态补丁。
 	ApplyPatch(patch map[string]interface{}) error
-	
+
 	// HandleAction 处理动作。
 	HandleAction(name string, args []interface{}) error
 }
@@ -43,10 +43,10 @@ type Schema struct {
 
 // Builder 构建 ViewModel。
 type Builder struct {
-	fields    map[string]Field
-	actions   map[string]Action
-	state     map[string]interface{}
-	handlers  map[string]reflect.Value
+	fields   map[string]Field
+	actions  map[string]Action
+	state    map[string]interface{}
+	handlers map[string]reflect.Value
 }
 
 // NewBuilder 创建 ViewModel 构建器。
@@ -89,30 +89,30 @@ func (b *Builder) Action(name string, handler interface{}) *Builder {
 	// 解析 handler 签名
 	v := reflect.ValueOf(handler)
 	t := v.Type()
-	
+
 	if t.Kind() != reflect.Func {
 		panic(fmt.Sprintf("action %s: handler must be a function", name))
 	}
-	
+
 	// 提取参数类型
 	var args []string
 	for i := 0; i < t.NumIn(); i++ {
 		args = append(args, t.In(i).String())
 	}
-	
+
 	// 提取返回类型
 	var returnType string
 	if t.NumOut() > 0 {
 		returnType = t.Out(0).String()
 	}
-	
+
 	b.actions[name] = Action{
 		Name:   name,
 		Args:   args,
 		Return: returnType,
 	}
 	b.handlers[name] = v
-	
+
 	return b
 }
 
@@ -129,12 +129,12 @@ func (b *Builder) Schema() *Schema {
 	for _, f := range b.fields {
 		fields = append(fields, f)
 	}
-	
+
 	actions := make([]Action, 0, len(b.actions))
 	for _, a := range b.actions {
 		actions = append(actions, a)
 	}
-	
+
 	return &Schema{
 		Fields:  fields,
 		Actions: actions,
@@ -176,21 +176,21 @@ func (vm *viewModel) HandleAction(name string, args []interface{}) error {
 	if !ok {
 		return fmt.Errorf("unknown action: %s", name)
 	}
-	
+
 	// 转换参数
 	action := vm.builder.actions[name]
 	if len(args) != len(action.Args) {
 		return fmt.Errorf("action %s: expected %d args, got %d", name, len(action.Args), len(args))
 	}
-	
+
 	// 调用 handler
 	values := make([]reflect.Value, len(args))
 	for i, arg := range args {
 		values[i] = reflect.ValueOf(arg)
 	}
-	
+
 	results := handler.Call(values)
-	
+
 	// 处理错误
 	if len(results) > 0 {
 		lastResult := results[len(results)-1]
@@ -200,7 +200,7 @@ func (vm *viewModel) HandleAction(name string, args []interface{}) error {
 			}
 		}
 	}
-	
+
 	return nil
 }
 
@@ -209,7 +209,7 @@ func inferType(v interface{}) string {
 	if v == nil {
 		return "any"
 	}
-	
+
 	t := reflect.TypeOf(v)
 	switch t.Kind() {
 	case reflect.String:
@@ -256,7 +256,7 @@ func (s *Schema) Validate() error {
 			return fmt.Errorf("invalid field name: %s", f.Name)
 		}
 	}
-	
+
 	// 检查动作名
 	for _, a := range s.Actions {
 		if a.Name == "" {
@@ -266,7 +266,7 @@ func (s *Schema) Validate() error {
 			return fmt.Errorf("invalid action name: %s", a.Name)
 		}
 	}
-	
+
 	return nil
 }
 

@@ -1,17 +1,15 @@
 <!-- 设置界面布局：左侧导航 + 右侧内容区（<slot /> 插入当前 tab） -->
 <component name="layout">
-  <row fill>
-    <column width="200" fill padding="12 12" gap="2" background="#F1F2F4">
+  <row grow="1">
+    <column width="200" padding="12 12" gap="2" background="#F1F2F4">
       <text font-size="11" :color="theme.textMuted" padding="0 0 6 0">设置</text>
       <settings:nav-item code="general" label="通用" icon="settings" />
       <settings:nav-item code="shortcuts" label="快捷键" icon="keyboard" />
       <settings:nav-item code="plugins" label="插件" icon="puzzle" />
       <settings:nav-item code="sync" label="同步" icon="sync" />
-      <settings:nav-item code="permissions" label="权限" icon="shield-check" />
-      <settings:nav-item code="developer" label="开发者" icon="terminal" />
       <settings:nav-item code="about" label="关于" icon="info" />
     </column>
-    <column grow="1" fill background="#FAFAFB">
+    <column grow="1" background="#FAFAFB">
       <slot />
     </column>
   </row>
@@ -20,13 +18,13 @@
 <!-- 左侧导航项：code 为导航标识，icon 为宿主注册的图标名 -->
 <component name="nav-item" props="code:string, label:string, icon:string">
   <row height="34" gap="10" padding="0 12" radius="8" align="center" @click="nav(code)"
-       :background="navActive(code) ? theme.accent.alpha(0.12) : 'transparent'">
-    <icon :name="icon" size="16" :color="navActive(code) ? theme.accent : theme.textMuted" />
-    <text font-size="14" :bold="navActive(code)" :color="navActive(code) ? theme.accent : theme.text">{{ label }}</text>
+       :background="section == code ? theme.accent.alpha(0.12) : 'transparent'">
+    <icon :name="icon" size="16" :color="section == code ? theme.accent : theme.textMuted" />
+    <text font-size="14" :bold="section == code" :color="section == code ? theme.accent : theme.text">{{ label }}</text>
   </row>
 </component>
 
-<!-- 未开放页面占位 -->
+<!-- 静态说明页 -->
 <component name="placeholder" props="title:string, desc:string">
   <column padding="24 28" gap="8">
     <text font-size="22" bold>{{ title }}</text>

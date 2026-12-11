@@ -4,18 +4,19 @@ package main
 
 import (
 	"fmt"
+	"github.com/xuejike/opentools/internal/logx"
 	"os"
 
 	"github.com/spf13/cobra"
-	"github.com/xuejike/opentools/cmd/otp/internal/config"
-	"github.com/xuejike/opentools/cmd/otp/internal/initcmd"
-	"github.com/xuejike/opentools/cmd/otp/internal/check"
 	"github.com/xuejike/opentools/cmd/otp/internal/build"
-	"github.com/xuejike/opentools/cmd/otp/internal/pack"
-	"github.com/xuejike/opentools/cmd/otp/internal/test"
+	"github.com/xuejike/opentools/cmd/otp/internal/check"
+	"github.com/xuejike/opentools/cmd/otp/internal/config"
 	"github.com/xuejike/opentools/cmd/otp/internal/emit"
-	"github.com/xuejike/opentools/cmd/otp/internal/publish"
+	"github.com/xuejike/opentools/cmd/otp/internal/initcmd"
 	"github.com/xuejike/opentools/cmd/otp/internal/install"
+	"github.com/xuejike/opentools/cmd/otp/internal/pack"
+	"github.com/xuejike/opentools/cmd/otp/internal/publish"
+	"github.com/xuejike/opentools/cmd/otp/internal/test"
 	"github.com/xuejike/opentools/cmd/otp/internal/verify"
 )
 
@@ -47,7 +48,7 @@ func main() {
 	rootCmd.AddCommand(newVersionCmd())
 
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		logx.Error(err.Error())
 		os.Exit(1)
 	}
 }

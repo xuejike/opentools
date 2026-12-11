@@ -3,6 +3,7 @@
 package index
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,16 +16,15 @@ import (
 
 // Indexer 管理应用索引。
 type Indexer struct {
-	db    *store.DB
-	mu    sync.RWMutex
-	apps  []*store.App    // 内存中的应用列表
+	db     *store.DB
+	mu     sync.RWMutex
+	apps   []*store.App   // 内存中的应用列表
 	counts map[string]int // 使用频次缓存
 
 	// 搜索结果缓存（避免重复计算）
-	cacheMu   sync.RWMutex
-	cache     map[string][]SearchResult // 查询词 -> 搜索结果
-	cacheKeys []string                  // 缓存键顺序（LRU）
-	maxCache  int                       // 最大缓存条目数
+	cacheMu  sync.RWMutex
+	cache    map[string][]SearchResult // 查询词 -> 搜索结果
+	maxCache int                       // 最大缓存条目数
 }
 
 // NewIndexer 创建索引管理器。
@@ -58,10 +58,15 @@ func (idx *Indexer) Load() error {
 
 	idx.apps = apps
 
-	// 如果有新应用缺少拼音，在后台保存到数据库
+	// 如果有新应用缺少拼音，在后台保存到数据库（深拷贝避免与后续修改竞争）
 	if needSave {
+		snapshot := make([]*store.App, len(apps))
+		for i, a := range apps {
+			cp := *a
+			snapshot[i] = &cp
+		}
 		go func() {
-			if err := idx.db.SaveApps(apps); err != nil {
+			if err := idx.db.SaveApps(snapshot); err != nil {
 				// 静默失败，不影响主流程
 			}
 		}()
@@ -73,28 +78,10 @@ func (idx *Indexer) Load() error {
 	}
 	idx.counts = counts
 
+	// 索引数据变化，清除搜索缓存
+	idx.clearCacheLocked()
+
 	return nil
-}
-
-// LoadAsync 异步加载索引（后台加载拼音和图标）。
-func (idx *Indexer) LoadAsync() {
-	// 先同步加载基础数据
-	if err := idx.Load(); err != nil {
-		return
-	}
-
-	// 在后台预热拼音缓存和图标
-	go func() {
-		idx.mu.RLock()
-		apps := idx.apps
-		idx.mu.RUnlock()
-
-		for _, app := range apps {
-			if app.PinyinFull == "" && app.Name != "" {
-				app.PinyinFull, app.PinyinFirst = generatePinyin(app.Name)
-			}
-		}
-	}()
 }
 
 // Scan 扫描系统应用并更新索引。
@@ -123,6 +110,13 @@ func (idx *Indexer) Scan() error {
 	return idx.Load()
 }
 
+// clearCacheLocked 清除搜索缓存（调用方须持有 idx.mu 写锁）。
+func (idx *Indexer) clearCacheLocked() {
+	idx.cacheMu.Lock()
+	idx.cache = make(map[string][]SearchResult)
+	idx.cacheMu.Unlock()
+}
+
 // Apps 返回当前内存中的应用列表（只读副本）。
 func (idx *Indexer) Apps() []*store.App {
 	idx.mu.RLock()
@@ -147,6 +141,8 @@ func (idx *Indexer) IncrementUsage(appPath string) error {
 	idx.mu.Lock()
 	idx.counts[appPath]++
 	idx.mu.Unlock()
+	// 使用频次变化影响排序，清除搜索缓存
+	idx.clearCacheLocked()
 	return nil
 }
 
@@ -171,12 +167,14 @@ func scanWindowsApps() ([]*store.App, error) {
 }
 
 // scanDir 递归扫描目录中的快捷方式。
+// 使用 filepath.WalkDir（比 Walk 更高效，不预先读取全部 FileInfo）。
+// 按应用名称去重：同一应用在公共/用户开始菜单各有一份快捷方式时只保留一份。
 func scanDir(dir string, apps *[]*store.App, seen map[string]bool) error {
-	return filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // 忽略无法访问的文件
 		}
-		if info.IsDir() {
+		if d.IsDir() {
 			return nil
 		}
 
@@ -185,14 +183,15 @@ func scanDir(dir string, apps *[]*store.App, seen map[string]bool) error {
 			return nil
 		}
 
-		// 去重
-		if seen[path] {
+		// 提取应用名称（去掉扩展名）
+		name := strings.TrimSuffix(filepath.Base(path), ext)
+
+		// 按名称去重（同一应用在公共/用户开始菜单各有一份时只保留一份）
+		nameKey := strings.ToLower(name)
+		if seen[nameKey] {
 			return nil
 		}
-		seen[path] = true
-
-		// 提取应用名称（去掉扩展名）
-		name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		seen[nameKey] = true
 
 		*apps = append(*apps, &store.App{
 			Path: path,

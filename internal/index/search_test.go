@@ -9,28 +9,28 @@ import (
 
 func TestMatchScore(t *testing.T) {
 	tests := []struct {
-		name     string
-		appName  string
-		query    string
+		name      string
+		appName   string
+		query     string
 		wantScore int
 	}{
 		// 前缀匹配
 		{"前缀匹配", "Google Chrome", "google", 0},
 		{"前缀匹配大小写不敏感", "Google Chrome", "GOOGLE", 0},
-		
+
 		// 拼音首字母匹配
 		{"拼音首字母", "微信", "wx", 1},
 		{"拼音首字母大写", "微信", "WX", 1},
-		
+
 		// 拼音全拼匹配
 		{"拼音全拼", "记事本", "jishiben", 2},
-		
+
 		// 包含匹配
 		{"包含匹配", "Visual Studio Code", "studio", 3},
-		
+
 		// 子序列匹配
 		{"子序列", "Visual Studio Code", "vsc", 4},
-		
+
 		// 不匹配
 		{"不匹配", "Google Chrome", "firefox", -1},
 	}

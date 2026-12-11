@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/xuejike/opentools/internal/marketplace"
+	"github.com/xuejike/opentools/plugins/marketplace"
 )
 
 // InstallOptions 安装选项。

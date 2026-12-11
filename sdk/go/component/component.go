@@ -41,8 +41,8 @@ type ComponentViewModel struct {
 	handlers map[string][]func(data interface{})
 
 	// 生命周期回调
-	onMount   func()
-	onUnmount func()
+	onMount       func()
+	onUnmount     func()
 	onPropsChange func(oldProps, newProps map[string]interface{})
 }
 

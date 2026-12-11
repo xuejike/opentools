@@ -1,0 +1,204 @@
+<!--
+  内置列表模式 UI（框架提供）。
+  用于 ui.mode: "list" 的插件，插件只需提供 Items() 数据。
+  布局：顶栏面包屑 + 搜索框 + 列表
+-->
+<template name="plugin-list">
+  <view class="plugin-list-container">
+    <!-- 顶栏：面包屑 -->
+    <view class="header">
+      <view class="breadcrumb">
+        <text class="breadcrumb-icon">{{ PluginIcon }}</text>
+        <text class="breadcrumb-name">{{ PluginName }}</text>
+        <text class="breadcrumb-separator">/</text>
+        <text class="breadcrumb-feature">{{ FeatureName }}</text>
+      </view>
+      <button class="close-btn" @click="Close">✕</button>
+    </view>
+
+    <!-- 搜索框 -->
+    <view class="search-bar">
+      <input
+        :value="Query"
+        @input="Query = $event.target.value; OnQueryTextChanged()"
+        placeholder="搜索..."
+        class="search-input"
+        auto-focus
+      />
+    </view>
+
+    <!-- 列表内容 -->
+    <view class="list-container">
+      <view v-if="loading" class="loading">
+        <text>加载中...</text>
+      </view>
+
+      <view v-else-if="ItemCount === 0" class="empty">
+        <text>暂无数据</text>
+      </view>
+
+      <view v-else class="list">
+        <view
+          v-for="i in ItemCount"
+          :key="ItemID(i)"
+          class="list-item"
+          :class="{ selected: i === Chosen }"
+          @click="Choose(i)"
+          @dblclick="Open"
+        >
+          <text class="item-icon">{{ ItemIcon(i) }}</text>
+          <view class="item-content">
+            <text class="item-title">{{ ItemTitle(i) }}</text>
+            <text class="item-subtitle">{{ ItemSubtitle(i) }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<style>
+.plugin-list-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-primary);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.breadcrumb-icon {
+  font-size: 16px;
+}
+
+.breadcrumb-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.breadcrumb-separator {
+  color: var(--text-secondary);
+}
+
+.breadcrumb-feature {
+  color: var(--text-secondary);
+}
+
+.close-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.close-btn:hover {
+  background: var(--bg-hover);
+}
+
+.search-bar {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.search-input:focus {
+  border-color: var(--accent-color);
+  outline: none;
+}
+
+.list-container {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.loading, .empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--text-secondary);
+}
+
+.list {
+  padding: 8px;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  gap: 12px;
+}
+
+.list-item:hover {
+  background: var(--bg-hover);
+}
+
+.list-item.selected {
+  background: var(--accent-color);
+  color: white;
+}
+
+.list-item.selected .item-title,
+.list-item.selected .item-subtitle {
+  color: white;
+}
+
+.item-icon {
+  font-size: 20px;
+  width: 24px;
+  text-align: center;
+}
+
+.item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-title {
+  display: block;
+  color: var(--text-primary);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-subtitle {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

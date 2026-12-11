@@ -26,19 +26,19 @@ var (
 type KeyPair struct {
 	// 私钥
 	PrivateKey ed25519.PrivateKey `json:"-"`
-	
+
 	// 公钥
 	PublicKey ed25519.PublicKey `json:"publicKey"`
-	
+
 	// 密钥 ID
 	KeyID string `json:"keyId"`
-	
+
 	// 创建时间
 	CreatedAt time.Time `json:"createdAt"`
-	
+
 	// 过期时间
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
-	
+
 	// 描述
 	Description string `json:"description,omitempty"`
 }
@@ -49,11 +49,11 @@ func GenerateKeyPair(description string) (*KeyPair, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generate key: %w", err)
 	}
-	
+
 	// 生成密钥 ID（公钥哈希的前 16 字节）
 	hash := sha256.Sum256(pub)
 	keyID := hex.EncodeToString(hash[:8])
-	
+
 	return &KeyPair{
 		PrivateKey:  priv,
 		PublicKey:   pub,
@@ -67,13 +67,13 @@ func GenerateKeyPair(description string) (*KeyPair, error) {
 type Signature struct {
 	// 密钥 ID
 	KeyID string `json:"keyId"`
-	
+
 	// 签名数据
 	Data []byte `json:"data"`
-	
+
 	// 签名时间
 	Timestamp time.Time `json:"timestamp"`
-	
+
 	// 算法
 	Algorithm string `json:"algorithm"`
 }
@@ -83,13 +83,13 @@ func Sign(data []byte, key *KeyPair) (*Signature, error) {
 	if key.PrivateKey == nil {
 		return nil, ErrInvalidKey
 	}
-	
+
 	// 计算数据哈希
 	hash := sha256.Sum256(data)
-	
+
 	// 签名
 	sig := ed25519.Sign(key.PrivateKey, hash[:])
-	
+
 	return &Signature{
 		KeyID:     key.KeyID,
 		Data:      sig,
@@ -102,12 +102,12 @@ func Sign(data []byte, key *KeyPair) (*Signature, error) {
 func Verify(data []byte, sig *Signature, pubKey ed25519.PublicKey) error {
 	// 计算数据哈希
 	hash := sha256.Sum256(data)
-	
+
 	// 验证签名
 	if !ed25519.Verify(pubKey, hash[:], sig.Data) {
 		return ErrInvalidSignature
 	}
-	
+
 	return nil
 }
 
@@ -115,7 +115,7 @@ func Verify(data []byte, sig *Signature, pubKey ed25519.PublicKey) error {
 type KeyStore struct {
 	// 密钥目录
 	dir string
-	
+
 	// 已知公钥（ID -> 公钥）
 	knownKeys map[string]ed25519.PublicKey
 }
@@ -134,19 +134,19 @@ func (s *KeyStore) SaveKey(key *KeyPair) error {
 	if err := os.MkdirAll(s.dir, 0700); err != nil {
 		return fmt.Errorf("create dir: %w", err)
 	}
-	
+
 	// 保存私钥
 	privPath := fmt.Sprintf("%s/%s.key", s.dir, key.KeyID)
 	if err := os.WriteFile(privPath, key.PrivateKey, 0600); err != nil {
 		return fmt.Errorf("save private key: %w", err)
 	}
-	
+
 	// 保存公钥
 	pubPath := fmt.Sprintf("%s/%s.pub", s.dir, key.KeyID)
 	if err := os.WriteFile(pubPath, key.PublicKey, 0644); err != nil {
 		return fmt.Errorf("save public key: %w", err)
 	}
-	
+
 	// 保存元数据
 	meta := map[string]interface{}{
 		"keyId":       key.KeyID,
@@ -156,13 +156,13 @@ func (s *KeyStore) SaveKey(key *KeyPair) error {
 	if key.ExpiresAt != nil {
 		meta["expiresAt"] = key.ExpiresAt
 	}
-	
+
 	metaPath := fmt.Sprintf("%s/%s.json", s.dir, key.KeyID)
 	data, _ := json.MarshalIndent(meta, "", "  ")
 	if err := os.WriteFile(metaPath, data, 0644); err != nil {
 		return fmt.Errorf("save metadata: %w", err)
 	}
-	
+
 	return nil
 }
 
@@ -174,14 +174,14 @@ func (s *KeyStore) LoadKey(keyID string) (*KeyPair, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read private key: %w", err)
 	}
-	
+
 	if len(privData) != ed25519.PrivateKeySize {
 		return nil, ErrInvalidKey
 	}
-	
+
 	privKey := ed25519.PrivateKey(privData)
 	pubKey := privKey.Public().(ed25519.PublicKey)
-	
+
 	return &KeyPair{
 		PrivateKey: privKey,
 		PublicKey:  pubKey,
@@ -225,13 +225,13 @@ func VerifyHash(data []byte, expected string) bool {
 type ManifestSignature struct {
 	// 插件 ID
 	PluginID string `json:"pluginId"`
-	
+
 	// 版本
 	Version string `json:"version"`
-	
+
 	// 哈希
 	Hash string `json:"hash"`
-	
+
 	// 签名
 	Signature *Signature `json:"signature"`
 }
@@ -239,12 +239,12 @@ type ManifestSignature struct {
 // SignManifest 签名清单。
 func SignManifest(pluginID, version string, manifestData []byte, key *KeyPair) (*ManifestSignature, error) {
 	hash := Hash(manifestData)
-	
+
 	sig, err := Sign(manifestData, key)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return &ManifestSignature{
 		PluginID:  pluginID,
 		Version:   version,
@@ -259,7 +259,7 @@ func VerifyManifest(ms *ManifestSignature, manifestData []byte, pubKey ed25519.P
 	if !VerifyHash(manifestData, ms.Hash) {
 		return errors.New("hash mismatch")
 	}
-	
+
 	// 验证签名
 	return Verify(manifestData, ms.Signature, pubKey)
 }

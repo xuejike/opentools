@@ -1,0 +1,35 @@
+# 统一行尾为 LF（gofmt 要求）
+* text=auto eol=lf
+
+# Go 源文件
+*.go text eol=lf
+
+# 配置文件
+*.mod text eol=lf
+*.sum text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+
+# 文档
+*.md text eol=lf
+*.txt text eol=lf
+
+# 脚本
+*.sh text eol=lf
+*.ps1 text eol=crlf
+
+# 二进制文件
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+
+# WASM 文件
+*.wasm binary

@@ -9,18 +9,18 @@ import (
 func TestNetManager(t *testing.T) {
 	// 创建网络管理器
 	manager := NewNetManager(16*1024*1024, 30*time.Second)
-	
+
 	pluginID := "test.plugin"
-	
+
 	// 测试设置域名
 	manager.SetDomains(pluginID, []string{"api.example.com", "*.google.com"})
-	
+
 	// 测试获取域名
 	domains := manager.GetDomains(pluginID)
 	if len(domains) != 2 {
 		t.Errorf("期望 2 个域名，实际 %d", len(domains))
 	}
-	
+
 	// 测试域名检查
 	if !manager.CheckDomain(pluginID, "api.example.com") {
 		t.Error("应该允许 api.example.com")
@@ -38,12 +38,12 @@ func TestNetManager(t *testing.T) {
 
 func TestDomainWildcard(t *testing.T) {
 	manager := NewNetManager(16*1024*1024, 30*time.Second)
-	
+
 	pluginID := "test.plugin"
-	
+
 	// 测试通配符域名
 	manager.SetDomains(pluginID, []string{"*.example.com"})
-	
+
 	tests := []struct {
 		domain  string
 		allowed bool
@@ -55,7 +55,7 @@ func TestDomainWildcard(t *testing.T) {
 		{"evil.com", false},
 		{"notexample.com", false},
 	}
-	
+
 	for _, tt := range tests {
 		if got := manager.CheckDomain(pluginID, tt.domain); got != tt.allowed {
 			t.Errorf("CheckDomain(%s) = %v, 期望 %v", tt.domain, got, tt.allowed)
@@ -65,12 +65,12 @@ func TestDomainWildcard(t *testing.T) {
 
 func TestFetchDomainNotAllowed(t *testing.T) {
 	manager := NewNetManager(16*1024*1024, 30*time.Second)
-	
+
 	pluginID := "test.plugin"
 	manager.SetDomains(pluginID, []string{"api.example.com"})
-	
+
 	ctx := context.Background()
-	
+
 	// 测试未授权的域名
 	_, err := manager.Fetch(ctx, pluginID, "GET", "https://evil.com/api", nil, nil)
 	if err == nil {
@@ -92,7 +92,7 @@ func TestValidateURL(t *testing.T) {
 		{"not-a-url", true},
 		{"", true},
 	}
-	
+
 	for _, tt := range tests {
 		err := ValidateURL(tt.url)
 		if (err != nil) != tt.wantErr {
@@ -111,7 +111,7 @@ func TestExtractDomain(t *testing.T) {
 		{"http://example.com:8080/path", "example.com:8080", false},
 		{"not-a-url", "", true},
 	}
-	
+
 	for _, tt := range tests {
 		domain, err := ExtractDomain(tt.url)
 		if (err != nil) != tt.wantErr {
@@ -137,7 +137,7 @@ func TestMatchDomainPattern(t *testing.T) {
 		{"api.example.com", "api.example.com", true},
 		{"api.example.com", "www.example.com", false},
 	}
-	
+
 	for _, tt := range tests {
 		if got := MatchDomainPattern(tt.pattern, tt.domain); got != tt.matched {
 			t.Errorf("MatchDomainPattern(%s, %s) = %v, 期望 %v", tt.pattern, tt.domain, got, tt.matched)
@@ -147,12 +147,12 @@ func TestMatchDomainPattern(t *testing.T) {
 
 func TestWebSocket(t *testing.T) {
 	manager := NewNetManager(16*1024*1024, 30*time.Second)
-	
+
 	pluginID := "test.plugin"
 	manager.SetDomains(pluginID, []string{"ws.example.com"})
-	
+
 	ctx := context.Background()
-	
+
 	// 测试创建 WebSocket
 	ws, err := manager.CreateWebSocket(ctx, pluginID, "wss://ws.example.com/socket")
 	if err != nil {
@@ -164,7 +164,7 @@ func TestWebSocket(t *testing.T) {
 	if ws.Plugin != pluginID {
 		t.Errorf("期望插件 ID %s，实际 %s", pluginID, ws.Plugin)
 	}
-	
+
 	// 测试未授权的 WebSocket 域名
 	_, err = manager.CreateWebSocket(ctx, pluginID, "wss://evil.com/socket")
 	if err == nil {

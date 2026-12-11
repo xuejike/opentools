@@ -36,25 +36,90 @@ type Manifest struct {
 	Features   []Feature `json:"features"`
 
 	// 可选字段
-	Author           string      `json:"author,omitempty"`
-	License          string      `json:"license,omitempty"`
-	Homepage         string      `json:"homepage,omitempty"`
-	Logo             string      `json:"logo,omitempty"`
-	MemoryMB         int         `json:"memoryMB,omitempty"`
-	MinHostVersion   string      `json:"minHostVersion,omitempty"`
-	Background       *Background `json:"background,omitempty"`
-	Permissions      []string    `json:"permissions,omitempty"`
-	UI               *UI         `json:"ui,omitempty"`
-	Sync             *Sync       `json:"sync,omitempty"`
-	I18n             map[string]I18nEntry `json:"i18n,omitempty"`
+	Author   string `json:"author,omitempty"`
+	License  string `json:"license,omitempty"`
+	Homepage string `json:"homepage,omitempty"`
+	Logo     string `json:"logo,omitempty"`
+	MemoryMB int    `json:"memoryMB,omitempty"`
+	// TimeoutSec 单次调用超时（秒），缺省为宿主默认值（3 秒）。同步这类需要多次网络往返的插件可调大，上限 120。
+	TimeoutSec     int                  `json:"timeoutSec,omitempty"`
+	MinHostVersion string               `json:"minHostVersion,omitempty"`
+	Background     *Background          `json:"background,omitempty"`
+	Permissions    []string             `json:"permissions,omitempty"`
+	UI             *UI                  `json:"ui,omitempty"`
+	Sync           *Sync                `json:"sync,omitempty"`
+	I18n           map[string]I18nEntry `json:"i18n,omitempty"`
+
+	// 事件总线
+	Subscribes []string `json:"subscribes,omitempty"` // 订阅的事件列表
+	Publishes  []string `json:"publishes,omitempty"`  // 发布的事件列表（用于权限检查）
+
+	// 插件间函数
+	Provides []string `json:"provides,omitempty"` // 暴露给其他插件调用的函数列表
+	Requires []string `json:"requires,omitempty"` // 依赖的其他插件函数列表（格式：pluginID/funcName）
+
+	// 生命周期
+	Lifecycle *Lifecycle `json:"lifecycle,omitempty"` // 生命周期配置
+
+	// 快速激活（全局快捷键直接显示插件数据到启动器列表）
+	QuickActivate *QuickActivate `json:"quickActivate,omitempty"`
+}
+
+// Lifecycle 生命周期配置。
+// 声明插件需要接收的生命周期事件，宿主会在对应阶段调用 ot_on_* 导出函数。
+type Lifecycle struct {
+	// Hooks 需要接收的生命周期事件列表。
+	// 可选值：init, ready, activate, deactivate, suspend, resume, destroy
+	Hooks []string `json:"hooks,omitempty"`
+}
+
+// 生命周期事件常量。
+const (
+	// 应用级事件
+	LifecycleAppStart = "app.start" // 应用启动（所有插件初始化前）
+	LifecycleAppStop  = "app.stop"  // 应用关闭（所有插件销毁后）
+
+	// 实例级事件
+	LifecycleInit       = "init"       // 实例创建后
+	LifecycleReady      = "ready"      // 初始化完成，可以接收请求
+	LifecycleActivate   = "activate"   // 功能被激活（对应 ot_on_enter）
+	LifecycleDeactivate = "deactivate" // 功能被停用（对应 ot_on_exit）
+	LifecycleSuspend    = "suspend"    // 空闲挂起
+	LifecycleResume     = "resume"     // 从挂起恢复
+	LifecycleDestroy    = "destroy"    // 销毁前
+)
+
+// ValidLifecycleHooks 合法的生命周期事件列表。
+var ValidLifecycleHooks = map[string]bool{
+	// 应用级事件
+	LifecycleAppStart: true,
+	LifecycleAppStop:  true,
+
+	// 实例级事件
+	LifecycleInit:       true,
+	LifecycleReady:      true,
+	LifecycleActivate:   true,
+	LifecycleDeactivate: true,
+	LifecycleSuspend:    true,
+	LifecycleResume:     true,
+	LifecycleDestroy:    true,
+}
+
+// QuickActivate 快速激活配置。
+// 声明后，用户可通过全局快捷键直接显示插件数据到启动器列表。
+type QuickActivate struct {
+	// 快捷键（如 "Ctrl+`"）
+	Shortcut string `json:"shortcut"`
+	// 功能代码（对应 features 中的 code）
+	Feature string `json:"feature"`
 }
 
 // Feature 是功能列表中的条目。
 type Feature struct {
-	Code    string  `json:"code"`
-	Explain string  `json:"explain"`
-	Cmds    []Cmd   `json:"cmds"`
-	UI      *UI     `json:"ui,omitempty"` // 功能级界面覆盖
+	Code    string `json:"code"`
+	Explain string `json:"explain"`
+	Cmds    []Cmd  `json:"cmds"`
+	UI      *UI    `json:"ui,omitempty"` // 功能级界面覆盖
 }
 
 // Cmd 是指令定义，支持字符串（keyword 简写）和对象两种形式。
@@ -106,12 +171,21 @@ type Background struct {
 
 // UI 声明界面模式与相关配置。
 type UI struct {
-	Mode       string   `json:"mode"`                 // none, list, dsl
-	Templates  []string `json:"templates,omitempty"`  // dsl 必填
-	View       string   `json:"view,omitempty"`       // dsl 默认视图
-	Namespace  string   `json:"namespace,omitempty"`  // 组件命名空间
-	State      []string `json:"state,omitempty"`      // 状态键
-	Actions    []string `json:"actions,omitempty"`    // 动作名
+	Mode      string   `json:"mode"`                // none, list, dsl
+	Templates []string `json:"templates,omitempty"` // dsl 必填
+	View      string   `json:"view,omitempty"`      // dsl 默认视图
+	Namespace string   `json:"namespace,omitempty"` // 组件命名空间
+	State     []string `json:"state,omitempty"`     // 状态键
+	Actions   []string `json:"actions,omitempty"`   // 动作名
+
+	// 图标与颜色（可选，用于启动器列表显示）
+	Icon      string `json:"icon,omitempty"`      // 图标名（如 "settings"、"clipboard"）
+	IconColor string `json:"iconColor,omitempty"` // 图标颜色（如 "#3B6CF6"）
+	IconBg    string `json:"iconBg,omitempty"`    // 图标背景色（如 "#EFF6FF"）
+
+	// 尺寸（可选，用于 DSL 插件窗口大小）
+	Width  int `json:"width,omitempty"`  // 窗口宽度（DIPs），缺省为宿主默认值
+	Height int `json:"height,omitempty"` // 窗口高度（DIPs），缺省为宿主默认值
 }
 
 // Sync 声明参与同步的表与 KV。
@@ -122,7 +196,7 @@ type Sync struct {
 
 // I18nEntry 是某个语言的覆盖内容。
 type I18nEntry struct {
-	Name     string            `json:"name,omitempty"`
+	Name     string                 `json:"name,omitempty"`
 	Features map[string]I18nFeature `json:"features,omitempty"`
 }
 
@@ -177,30 +251,37 @@ func ParseWithCustomData(data []byte) (*Manifest, []ValidationError) {
 
 // rawManifest 是用于处理 Cmd 多态的中间结构。
 type rawManifest struct {
-	ID             string                   `json:"id"`
-	Name           string                   `json:"name"`
-	Version        string                   `json:"version"`
-	APIVersion     int                      `json:"apiVersion"`
-	Main           string                   `json:"main"`
-	Features       []rawFeature             `json:"features"`
-	Author         string                   `json:"author,omitempty"`
-	License        string                   `json:"license,omitempty"`
-	Homepage       string                   `json:"homepage,omitempty"`
-	Logo           string                   `json:"logo,omitempty"`
-	MemoryMB       int                      `json:"memoryMB,omitempty"`
-	MinHostVersion string                   `json:"minHostVersion,omitempty"`
-	Background     *Background              `json:"background,omitempty"`
-	Permissions    []string                 `json:"permissions,omitempty"`
-	UI             *UI                      `json:"ui,omitempty"`
-	Sync           *Sync                    `json:"sync,omitempty"`
-	I18n           map[string]I18nEntry     `json:"i18n,omitempty"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	Version        string               `json:"version"`
+	APIVersion     int                  `json:"apiVersion"`
+	Main           string               `json:"main"`
+	Features       []rawFeature         `json:"features"`
+	Author         string               `json:"author,omitempty"`
+	License        string               `json:"license,omitempty"`
+	Homepage       string               `json:"homepage,omitempty"`
+	Logo           string               `json:"logo,omitempty"`
+	MemoryMB       int                  `json:"memoryMB,omitempty"`
+	TimeoutSec     int                  `json:"timeoutSec,omitempty"`
+	MinHostVersion string               `json:"minHostVersion,omitempty"`
+	Background     *Background          `json:"background,omitempty"`
+	Permissions    []string             `json:"permissions,omitempty"`
+	UI             *UI                  `json:"ui,omitempty"`
+	Sync           *Sync                `json:"sync,omitempty"`
+	I18n           map[string]I18nEntry `json:"i18n,omitempty"`
+	Subscribes     []string             `json:"subscribes,omitempty"`
+	Publishes      []string             `json:"publishes,omitempty"`
+	Provides       []string             `json:"provides,omitempty"`
+	Requires       []string             `json:"requires,omitempty"`
+	Lifecycle      *Lifecycle           `json:"lifecycle,omitempty"`
+	QuickActivate  *QuickActivate       `json:"quickActivate,omitempty"`
 }
 
 type rawFeature struct {
-	Code    string        `json:"code"`
-	Explain string        `json:"explain"`
+	Code    string            `json:"code"`
+	Explain string            `json:"explain"`
 	Cmds    []json.RawMessage `json:"cmds"`
-	UI      *UI           `json:"ui,omitempty"`
+	UI      *UI               `json:"ui,omitempty"`
 }
 
 func (r rawManifest) toManifest() *Manifest {
@@ -215,12 +296,19 @@ func (r rawManifest) toManifest() *Manifest {
 		Homepage:       r.Homepage,
 		Logo:           r.Logo,
 		MemoryMB:       r.MemoryMB,
+		TimeoutSec:     r.TimeoutSec,
 		MinHostVersion: r.MinHostVersion,
 		Background:     r.Background,
 		Permissions:    r.Permissions,
 		UI:             r.UI,
 		Sync:           r.Sync,
 		I18n:           r.I18n,
+		Subscribes:     r.Subscribes,
+		Publishes:      r.Publishes,
+		Provides:       r.Provides,
+		Requires:       r.Requires,
+		Lifecycle:      r.Lifecycle,
+		QuickActivate:  r.QuickActivate,
 	}
 
 	for _, rf := range r.Features {
