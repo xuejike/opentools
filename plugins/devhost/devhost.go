@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/xuejike/opentools/internal/devipc"
 	"github.com/xuejike/opentools/internal/plugin/host"
 	"github.com/xuejike/opentools/internal/plugin/permission"
 )
@@ -33,6 +34,9 @@ type DevHost struct {
 	
 	// 文件监听器
 	watcher *fsnotify.Watcher
+	
+	// IPC 服务器
+	ipcServer *devipc.Server
 	
 	// 是否启用热重载
 	hotReload bool
@@ -67,6 +71,9 @@ type Config struct {
 	
 	// 调试端口
 	DebugPort int
+	
+	// IPC 地址（空则使用默认）
+	IPCAddr string
 	
 	// 日志回调
 	LogFn func(level int, msg string)
@@ -114,6 +121,18 @@ func New(cfg *Config) (*DevHost, error) {
 		if err := h.startWatcher(); err != nil {
 			h.log(2, fmt.Sprintf("启动文件监听失败: %v", err))
 		}
+	}
+	
+	// 启动 IPC 服务器
+	ipcAddr := cfg.IPCAddr
+	if ipcAddr == "" {
+		ipcAddr = devipc.DefaultAddr()
+	}
+	h.ipcServer = devipc.NewServer(ipcAddr, h.handleIPC)
+	if err := h.ipcServer.Start(); err != nil {
+		h.log(2, fmt.Sprintf("启动 IPC 服务器失败: %v", err))
+	} else {
+		h.log(1, fmt.Sprintf("  IPC 地址: %s", h.ipcServer.Addr()))
 	}
 	
 	// 等待调试器
@@ -237,12 +256,42 @@ func (h *DevHost) Close() error {
 		h.watcher.Close()
 	}
 	
+	if h.ipcServer != nil {
+		h.ipcServer.Close()
+	}
+	
 	if h.dispatcher != nil {
 		h.dispatcher.Close()
 	}
 	
 	h.log(1, "开发者模式已关闭")
 	return nil
+}
+
+// handleIPC 处理 IPC 消息。
+func (h *DevHost) handleIPC(msg *devipc.Message) *devipc.Message {
+	switch msg.Type {
+	case devipc.MessageTypeEmit:
+		return h.handleEmit(msg)
+	default:
+		return &devipc.Message{
+			Type:  devipc.MessageTypeResponse,
+			Error: fmt.Sprintf("未知消息类型: %s", msg.Type),
+		}
+	}
+}
+
+// handleEmit 处理模拟触发消息。
+func (h *DevHost) handleEmit(msg *devipc.Message) *devipc.Message {
+	h.log(1, fmt.Sprintf("收到 emit: plugin=%s type=%s", msg.PluginID, msg.EventType))
+	
+	// TODO: 实际投递事件到目标插件
+	// 需要与 host.dev.emit 共用同一入口
+	
+	return &devipc.Message{
+		Type: devipc.MessageTypeResponse,
+		OK:   true,
+	}
 }
 
 // log 记录日志。

@@ -168,15 +168,23 @@ func newTestCmd() *cobra.Command {
 }
 
 func newEmitCmd() *cobra.Command {
+	var opts emit.Options
+
 	cmd := &cobra.Command{
 		Use:   "emit [type]",
 		Short: "触发事件",
-		Long:  `触发各种事件类型用于测试。`,
+		Long:  `触发各种事件类型用于测试。需要 otp dev 正在运行。`,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return emit.Run(args[0])
+			return emit.Run(args[0], &opts)
 		},
 	}
+
+	cmd.Flags().StringVar(&opts.PluginID, "plugin", "", "目标插件 ID")
+	cmd.Flags().StringVar(&opts.Code, "code", "", "功能代码")
+	cmd.Flags().StringVar(&opts.Text, "text", "", "文本内容")
+	cmd.Flags().StringVar(&opts.Args, "args", "", "额外参数（JSON）")
+	cmd.Flags().StringVar(&opts.IPCAddr, "ipc", "", "IPC 地址（默认自动）")
 
 	return cmd
 }
