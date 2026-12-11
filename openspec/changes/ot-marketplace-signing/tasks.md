@@ -7,7 +7,7 @@
 ## 2. 索引仓库
 
 - [x] 2.1 创建 `xuejike/opentools-index`，结构与 Schema
-- [ ] 2.2 `validate.yml`：哈希、签名、清单一致、权限差异标签、禁止组合
+- [x] 2.2 `validate.yml`：哈希、签名、清单一致、权限差异标签、禁止组合
 - [x] 2.3 `revoked` 列表格式
 
 ## 3. 客户端
@@ -20,9 +20,9 @@
 
 ## 4. CLI
 
-- [ ] 4.1 `otp publish`（生成 PR）
-- [ ] 4.2 `otp install`
-- [ ] 4.3 `otp verify`（干净安装、升级、压力、报告）
+- [x] 4.1 `otp publish`（生成 PR）
+- [x] 4.2 `otp install`
+- [x] 4.3 `otp verify`（干净安装、升级、压力、报告）
 
 ## 5. 组件源码包
 

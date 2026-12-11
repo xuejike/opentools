@@ -20,10 +20,10 @@
 ## 4. 原语
 
 - [x] 4.1 布局与输入类原语（`grid` `stack` `split` `select` `segmented` `slider` 等）
-- [ ] 4.2 `rich-text`
-- [ ] 4.3 `text-area`（虚拟化、`decorations`、`@viewport`、`@caret`、`@selection`、`gutter`）
-- [ ] 4.4 `key-capture`、`pointer-area`
-- [ ] 4.5 `menu`、`popover`、`tooltip`、`dialog`
+- [x] 4.2 `rich-text`
+- [x] 4.3 `text-area`（虚拟化、`decorations`、`@viewport`、`@caret`、`@selection`、`gutter`）
+- [x] 4.4 `key-capture`、`pointer-area`
+- [x] 4.5 `menu`、`popover`、`tooltip`、`dialog`
 
 ## 5. 自定义组件
 
