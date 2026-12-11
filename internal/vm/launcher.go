@@ -36,13 +36,15 @@ type LauncherDeps struct {
 	ClearQuery    func()
 
 	// 分组相关
-	GroupCount    func() int
-	GroupTitle    func(i int) string
-	GroupStart    func(i int) int // 分组起始索引
-	GroupEnd      func(i int) int // 分组结束索引
-	ActivePlugin  func() string
+	GroupCount       func() int
+	GroupTitle       func(i int) string
+	GroupStart       func(i int) int // 分组起始索引
+	GroupEnd         func(i int) int // 分组结束索引
+	ActivePlugin     func() string
 	ActivePluginIcon func() string
-	OpenActions   func()
+	ActiveFeature    func() string // 当前插件功能名（面包屑第二段）
+	ClosePlugin      func()        // 关闭插件视图，返回搜索面板
+	OpenActions      func()
 }
 
 // LauncherVM 是启动器面板的 ViewModel。
@@ -102,6 +104,16 @@ func (vm *LauncherVM) QueryText() string { return *vm.Query }
 
 // ResultCount 结果总数。
 func (vm *LauncherVM) ResultCount() int { return vm.d.ResultCount() }
+
+// LimitCount 限制最大显示数量（避免列表过长）。
+func (vm *LauncherVM) LimitCount() int {
+	const maxDisplay = 10
+	count := vm.d.ResultCount()
+	if count > maxDisplay {
+		return maxDisplay
+	}
+	return count
+}
 
 // Chosen 当前选中行号。
 func (vm *LauncherVM) Chosen() int { return *vm.d.Chosen }
@@ -241,5 +253,20 @@ func (vm *LauncherVM) ActivePluginIcon() string {
 func (vm *LauncherVM) OpenActions() {
 	if vm.d.OpenActions != nil {
 		vm.d.OpenActions()
+	}
+}
+
+// ActiveFeature 当前插件功能名（面包屑第二段）。
+func (vm *LauncherVM) ActiveFeature() string {
+	if vm.d.ActiveFeature != nil {
+		return vm.d.ActiveFeature()
+	}
+	return ""
+}
+
+// ClosePlugin 关闭插件视图，返回搜索面板。
+func (vm *LauncherVM) ClosePlugin() {
+	if vm.d.ClosePlugin != nil {
+		vm.d.ClosePlugin()
 	}
 }

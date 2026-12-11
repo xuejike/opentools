@@ -19,13 +19,21 @@ type Indexer struct {
 	mu    sync.RWMutex
 	apps  []*store.App    // 内存中的应用列表
 	counts map[string]int // 使用频次缓存
+
+	// 搜索结果缓存（避免重复计算）
+	cacheMu   sync.RWMutex
+	cache     map[string][]SearchResult // 查询词 -> 搜索结果
+	cacheKeys []string                  // 缓存键顺序（LRU）
+	maxCache  int                       // 最大缓存条目数
 }
 
 // NewIndexer 创建索引管理器。
 func NewIndexer(db *store.DB) *Indexer {
 	return &Indexer{
-		db:     db,
-		counts: make(map[string]int),
+		db:       db,
+		counts:   make(map[string]int),
+		cache:    make(map[string][]SearchResult),
+		maxCache: 100, // 最多缓存 100 个搜索结果
 	}
 }
 
@@ -38,14 +46,55 @@ func (idx *Indexer) Load() error {
 	if err != nil {
 		return err
 	}
+
+	// 确保每个应用都有拼音数据（提前处理，避免搜索时实时生成）
+	needSave := false
+	for _, app := range apps {
+		if app.PinyinFull == "" && app.PinyinFirst == "" && app.Name != "" {
+			app.PinyinFull, app.PinyinFirst = generatePinyin(app.Name)
+			needSave = true
+		}
+	}
+
 	idx.apps = apps
+
+	// 如果有新应用缺少拼音，在后台保存到数据库
+	if needSave {
+		go func() {
+			if err := idx.db.SaveApps(apps); err != nil {
+				// 静默失败，不影响主流程
+			}
+		}()
+	}
 
 	counts, err := idx.db.GetAllUsageCounts()
 	if err != nil {
 		return err
 	}
 	idx.counts = counts
+
 	return nil
+}
+
+// LoadAsync 异步加载索引（后台加载拼音和图标）。
+func (idx *Indexer) LoadAsync() {
+	// 先同步加载基础数据
+	if err := idx.Load(); err != nil {
+		return
+	}
+
+	// 在后台预热拼音缓存和图标
+	go func() {
+		idx.mu.RLock()
+		apps := idx.apps
+		idx.mu.RUnlock()
+
+		for _, app := range apps {
+			if app.PinyinFull == "" && app.Name != "" {
+				app.PinyinFull, app.PinyinFirst = generatePinyin(app.Name)
+			}
+		}
+	}()
 }
 
 // Scan 扫描系统应用并更新索引。

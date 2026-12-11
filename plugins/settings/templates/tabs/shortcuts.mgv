@@ -1,0 +1,19 @@
+<!-- 设置 · 快捷键 -->
+<component name="shortcuts">
+  <scroll grow="1">
+    <column padding="24 28" gap="16">
+      <text font-size="22" bold>快捷键</text>
+      <column radius="10" :border="theme.border" background="#FFFFFF">
+        <row padding="14 16" gap="12" align="center">
+          <column grow="1" gap="2">
+            <text font-size="14">唤出 openTools</text>
+            <text font-size="12" :color="theme.textMuted">全局快捷键，例如 Alt+Space</text>
+          </column>
+          <text-input v-model="shortcut" placeholder="Alt+Space" width="160" @submit="saveShortcut" />
+          <button variant="outline" @click="saveShortcut">保存</button>
+        </row>
+      </column>
+      <text v-if="notice != ''" font-size="12" :color="theme.textMuted">{{ notice }}</text>
+    </column>
+  </scroll>
+</component>

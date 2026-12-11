@@ -1,0 +1,57 @@
+<!-- 同步 · 1 选择后端 -->
+<component name="sync-choose">
+  <column grow="1" padding="24 28" gap="12">
+    <column gap="6">
+      <text font-size="22" bold>同步</text>
+      <text font-size="13" :color="theme.textMuted">在多台电脑之间同步设置和插件列表。数据在本机加密后再上传，服务端只能看到密文。</text>
+    </column>
+    <text font-size="13" bold padding="8 0 0 0">选择同步后端</text>
+
+    <!-- WebDAV -->
+    <settings:backend-card code="webdav" name="WebDAV" badge="推荐 · 坚果云"
+                           desc="最省事：注册即用，有免费额度。也支持 Nextcloud、群晖、Alist 等自定义地址。">
+      <row width="44" height="44" radius="10" align="center" background="#E8F0FE">
+        <icon name="cloud" size="22" color="#2563EB" />
+      </row>
+    </settings:backend-card>
+
+    <!-- S3 -->
+    <settings:backend-card code="s3" name="S3 协议" badge="推荐 · 七牛云"
+                           desc="已有对象存储时首选。支持七牛云 Kodo、AWS S3、Cloudflare R2、MinIO、阿里 OSS、腾讯 COS。">
+      <row width="44" height="44" radius="10" align="center" background="#FFF4E0">
+        <icon name="database" size="22" color="#D97706" />
+      </row>
+    </settings:backend-card>
+
+    <!-- Git -->
+    <settings:backend-card code="git" name="Git 仓库" badge="推荐 · Gitee 私有仓库"
+                           desc="适合开发者：每次同步是一个提交，可在网页查看同步历史（内容为密文）。">
+      <row width="44" height="44" radius="10" align="center" background="#FDECEC">
+        <icon name="git-branch" size="22" color="#DC2626" />
+      </row>
+    </settings:backend-card>
+
+    <spacer />
+    <row gap="8" align="center">
+      <icon name="lock" size="14" :color="theme.textMuted" />
+      <text font-size="12" grow="1" :color="theme.textMuted">端到端加密：同步口令只保存在本机的系统凭据库，忘记后无法找回数据。</text>
+      <button variant="primary" @click="nextStep">下一步</button>
+    </row>
+  </column>
+</component>
+
+<!-- 后端选择卡片：<slot /> 插入左侧图标块（颜色各异，需静态写在使用处） -->
+<component name="backend-card" props="code:string, name:string, badge:string, desc:string">
+  <row padding="14 16" gap="14" radius="10" align="center" @click="selectBackend(code)"
+       background="#FFFFFF" :border="isBackend(code) ? theme.accent : theme.border">
+    <slot />
+    <column grow="1" gap="4">
+      <row gap="8" align="center">
+        <text font-size="15" bold>{{ name }}</text>
+        <row padding="2 8" radius="9" background="#DCFCE7"><text font-size="11" bold color="#15803D">{{ badge }}</text></row>
+      </row>
+      <text font-size="12" :color="theme.textMuted">{{ desc }}</text>
+    </column>
+    <icon :name="isBackend(code) ? 'circle-check' : 'circle'" size="22" :color="isBackend(code) ? theme.accent : theme.border" />
+  </row>
+</component>

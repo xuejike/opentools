@@ -1,0 +1,41 @@
+<!-- 同步 · 2 配置与测试连接 -->
+<component name="sync-config">
+  <column grow="1" padding="24 28" gap="14">
+    <row gap="6" align="center" @click="prevStep">
+      <icon name="chevron-left" size="18" :color="theme.textMuted" />
+      <text font-size="22" bold>配置 · {{ backendName() }}</text>
+    </row>
+
+    <column v-if="isWebDAV()" radius="10" :border="theme.border" background="#FFFFFF" padding="16" gap="12">
+      <column gap="6">
+        <text font-size="13" bold>服务地址</text>
+        <text-input v-model="serverURL" placeholder="https://dav.jianguoyun.com/dav/" />
+      </column>
+      <column gap="6">
+        <text font-size="13" bold>用户名</text>
+        <text-input v-model="username" placeholder="坚果云账号邮箱" />
+      </column>
+      <column gap="6">
+        <text font-size="13" bold>应用密码</text>
+        <text-input v-model="password" placeholder="坚果云「安全选项 → 第三方应用管理」中生成" />
+        <text font-size="11" :color="theme.textMuted">应用密码只保存在内存中，不会写入磁盘。</text>
+      </column>
+    </column>
+    <column v-else radius="10" :border="theme.border" background="#FFFFFF" padding="16">
+      <text font-size="13" :color="theme.textMuted">{{ backendName() }} 暂未支持，请返回选择 WebDAV。</text>
+    </column>
+
+    <row v-if="testResult != ''" gap="8" align="center">
+      <icon :name="testOK ? 'circle-check' : 'info'" size="16" :color="testOK ? theme.success : theme.danger" />
+      <text font-size="12" :color="testOK ? theme.success : theme.danger">{{ testResult }}</text>
+    </row>
+
+    <spacer />
+    <row gap="8" align="center">
+      <button variant="ghost" @click="prevStep">上一步</button>
+      <spacer />
+      <button variant="outline" @click="testConnection" :disabled="testing">测试连接</button>
+      <button variant="primary" @click="finishSetup" :disabled="!testOK">完成</button>
+    </row>
+  </column>
+</component>

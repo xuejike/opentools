@@ -1,0 +1,8 @@
+<!-- 设置 · 同步：按步骤切换（0 选择后端 / 1 配置与测试连接 / 2 状态页） -->
+<component name="sync">
+  <column grow="1">
+    <settings:sync-choose v-if="syncStep == 0" />
+    <settings:sync-config v-if="syncStep == 1" />
+    <settings:sync-status v-if="syncStep == 2" />
+  </column>
+</component>

@@ -6,6 +6,7 @@ require (
 	github.com/egoist/mygo v0.11.1
 	github.com/mozillazg/go-pinyin v0.20.0
 	github.com/xuejike/mygo-dsl v0.0.0-20261209063529-cda08b67c09a
+	github.com/xuejike/opentools/plugins/settings v0.0.0
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.34.5
 )
@@ -34,3 +35,5 @@ require (
 )
 
 replace github.com/xuejike/mygo-dsl => ../mygo-dsl
+
+replace github.com/xuejike/opentools/plugins/settings => ./plugins/settings

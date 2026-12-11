@@ -7,19 +7,77 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/xuejike/mygo-dsl/dsl"
+	"github.com/xuejike/mygo-dsl/dsl/ext"
 )
 
 func init() {
-	// 注册全部自定义组件
-	dsl.Register(&TextArea{})
-	dsl.Register(&Tree{})
-	dsl.Register(&TreeItem{})
-	dsl.Register(&CodeView{})
-	dsl.Register(&KeyCapture{})
-	dsl.Register(&Menu{})
-	dsl.Register(&MenuItem{})
-	dsl.Register(&Tooltip{})
+	// 注册自定义 DSL 组件（排除 mygo 已内置的组件）
+	// 以下组件已由 mygo-dsl 内置提供：text-area, tree, tree-item, menu, menu-item
+
+	// 注册 drag-row：支持窗口拖动的行容器
+	if err := ext.Define("", ext.Spec{
+		Tag:       "drag-row",
+		Container: true,
+		Props: []ext.Prop{
+			{Name: "padding", Type: ext.String},
+			{Name: "height", Type: ext.Float},
+			{Name: "gap", Type: ext.Float},
+			{Name: "align", Type: ext.String},
+		},
+		Render: func(c *ui.Context, n *ext.Node) {
+			el := ui.Row(c)
+
+			// padding
+			if pad := n.Str("padding"); pad != "" {
+				parts := parsePaddingStr(pad)
+				if len(parts) == 2 {
+					el = el.Padding(float32(parts[0]), float32(parts[1]))
+				}
+			}
+
+			// height
+			if h := n.Float("height"); h > 0 {
+				el = el.Height(float32(h))
+			}
+
+			// gap
+			if g := n.Float("gap"); g > 0 {
+				el = el.Gap(float32(g))
+			}
+
+			// align
+			switch n.Str("align") {
+			case "center":
+				el = el.AlignItems(ui.Center)
+			case "start":
+				el = el.AlignItems(ui.Start)
+			case "end":
+				el = el.AlignItems(ui.End)
+			}
+
+			// 渲染子元素
+			if n.Children != nil {
+				el.Children(n.Children)
+			}
+
+			// 启用窗口拖动（在子元素之后调用）
+			el.DragWindow()
+		},
+	}); err != nil {
+		panic(err)
+	}
+}
+
+// parsePaddingStr 解析 padding 字符串，如 "16 18" 或 "8"
+func parsePaddingStr(s string) []float64 {
+	var result []float64
+	for _, p := range strings.Fields(s) {
+		var v float64
+		if _, err := fmt.Sscanf(p, "%f", &v); err == nil {
+			result = append(result, v)
+		}
+	}
+	return result
 }
 
 // --- 辅助函数 ---

@@ -1,0 +1,58 @@
+{
+  "id": "com.opentools.settings",
+  "name": "设置",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "plugin.wasm",
+  "features": [
+    {
+      "code": "settings",
+      "explain": "打开设置界面",
+      "cmds": [
+        {
+          "type": "keyword",
+          "match": "设置",
+          "label": "设置"
+        },
+        {
+          "type": "keyword",
+          "match": "setting",
+          "label": "设置"
+        },
+        {
+          "type": "keyword",
+          "match": "settings",
+          "label": "设置"
+        }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/settings.mgv"],
+        "view": "settings"
+      }
+    },
+    {
+      "code": "sync-settings",
+      "explain": "同步设置",
+      "cmds": [
+        {
+          "type": "keyword",
+          "match": "同步设置",
+          "label": "同步设置"
+        },
+        {
+          "type": "keyword",
+          "match": "sync settings",
+          "label": "同步设置"
+        }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/settings.mgv"],
+        "view": "settings"
+      }
+    }
+  ],
+  "permissions": ["settings:read", "settings:write", "sync"],
+  "logo": "icon-settings"
+}

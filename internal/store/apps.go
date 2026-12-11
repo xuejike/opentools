@@ -3,7 +3,62 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 )
+
+// SearchApps 使用数据库搜索应用（利用拼音索引）。
+// 返回按匹配度排序的应用列表。
+func (db *DB) SearchApps(query string, usageCounts map[string]int) ([]*App, error) {
+	if query == "" {
+		return db.GetAllApps()
+	}
+
+	q := strings.ToLower(strings.TrimSpace(query))
+
+	// 构建 SQL 查询，利用拼音索引
+	// 匹配顺序：名称前缀 > 拼音首字母前缀 > 拼音全拼前缀 > 名称包含 > 拼音包含
+	rows, err := db.conn.Query(`
+		SELECT path, name, pinyin_full, pinyin_first, id, updated_at
+		FROM apps
+		WHERE LOWER(name) LIKE ?
+		   OR LOWER(pinyin_first) LIKE ?
+		   OR LOWER(pinyin_full) LIKE ?
+		   OR LOWER(name) LIKE ?
+		   OR LOWER(pinyin_full) LIKE ?
+		ORDER BY
+			CASE WHEN LOWER(name) LIKE ? THEN 0
+			     WHEN LOWER(pinyin_first) LIKE ? THEN 1
+			     WHEN LOWER(pinyin_full) LIKE ? THEN 2
+			     WHEN LOWER(name) LIKE ? THEN 3
+			     ELSE 4
+			END,
+			name
+	`,
+		q+"%",
+		q+"%",
+		q+"%",
+		"%"+q+"%",
+		"%"+q+"%",
+		q+"%",
+		q+"%",
+		q+"%",
+		q+"%",
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var apps []*App
+	for rows.Next() {
+		app := &App{}
+		if err := rows.Scan(&app.Path, &app.Name, &app.PinyinFull, &app.PinyinFirst, &app.ID, &app.UpdatedAt); err != nil {
+			return nil, err
+		}
+		apps = append(apps, app)
+	}
+	return apps, rows.Err()
+}
 
 // App 表示一个已安装的应用。
 type App struct {
