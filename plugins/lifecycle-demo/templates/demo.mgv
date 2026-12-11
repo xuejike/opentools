@@ -108,7 +108,7 @@
       <scroll grow="1">
         <column gap="4">
           <text v-if="clipboardHistory.length == 0" font-size="12" :color="theme.textMuted">暂无历史记录</text>
-          <row v-for="(c, i) in clipboardHistory" :key="i" gap="8" padding="8" radius="6" :border="theme.border" @click="clipboardText = c.text">
+          <row v-for="(c, i) in clipboardHistory" :key="i" gap="8" padding="8" radius="6" :border="theme.border" @click="selectClipboardItem(c.text)">
             <text font-size="11" :color="theme.textMuted">{{ c.time }}</text>
             <text font-size="12" grow="1">{{ c.text }}</text>
           </row>
@@ -148,7 +148,7 @@
       <scroll grow="1">
         <column gap="4">
           <text v-if="availableFuncs.length == 0" font-size="12" :color="theme.textMuted">点击"列出所有函数"查看</text>
-          <row v-for="(f, i) in availableFuncs" :key="i" gap="8" padding="8" radius="6" :border="theme.border" @click="funcName = f.fullName">
+          <row v-for="(f, i) in availableFuncs" :key="i" gap="8" padding="8" radius="6" :border="theme.border" @click="selectFunc(f.fullName)">
             <column grow="1" gap="2">
               <text font-size="12" bold>{{ f.fullName }}</text>
               <text font-size="11" :color="theme.textMuted">{{ f.description }}</text>
