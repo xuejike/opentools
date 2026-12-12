@@ -1,6 +1,7 @@
 package hostevent
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -43,9 +44,9 @@ func TestClipboardAPI(t *testing.T) {
 func TestClipboardListener(t *testing.T) {
 	c := NewClipboardAPI()
 
-	received := false
+	var received atomic.Bool
 	c.OnChange(func(content *ClipboardContent) {
-		received = true
+		received.Store(true)
 		if content.Text != "test" {
 			t.Errorf("Expected 'test', got '%s'", content.Text)
 		}
@@ -54,7 +55,7 @@ func TestClipboardListener(t *testing.T) {
 	c.Write("test", "test.plugin")
 	time.Sleep(50 * time.Millisecond)
 
-	if !received {
+	if !received.Load() {
 		t.Error("Listener not called")
 	}
 }
@@ -85,9 +86,9 @@ func TestShortcutAPI(t *testing.T) {
 	s := NewShortcutAPI()
 
 	// 注册快捷键
-	called := false
+	var called atomic.Bool
 	err := s.Register("Ctrl+Shift+C", "plugin1", func() {
-		called = true
+		called.Store(true)
 	}, "Copy")
 	if err != nil {
 		t.Fatalf("Register failed: %v", err)
@@ -105,7 +106,7 @@ func TestShortcutAPI(t *testing.T) {
 		t.Error("Shortcut not triggered")
 	}
 	time.Sleep(50 * time.Millisecond)
-	if !called {
+	if !called.Load() {
 		t.Error("Callback not called")
 	}
 
