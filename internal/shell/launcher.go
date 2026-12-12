@@ -24,6 +24,7 @@ import (
 	"github.com/xuejike/opentools/internal/builtin"
 	"github.com/xuejike/opentools/internal/core"
 	_ "github.com/xuejike/opentools/internal/dslcomponents" // 注册自定义 DSL 组件（拖动等）
+	"github.com/xuejike/opentools/internal/devmode"
 	"github.com/xuejike/opentools/internal/eventbus"
 	"github.com/xuejike/opentools/internal/foreground"
 	"github.com/xuejike/opentools/internal/index"
@@ -66,6 +67,10 @@ type Launcher struct {
 	// wasm 插件运行时与事件总线（见 wasm_plugins.go）
 	rt  *pluginruntime.Runtime
 	bus *eventbus.EventBus
+
+	// 开发者模式
+	devMgr  *devmode.Manager
+	devHost interface{ Close() error } // devhost.DevHost，避免循环依赖
 
 	// DSL 相关
 	panelDoc     *dsl.Document

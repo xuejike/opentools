@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"github.com/xuejike/opentools/internal/devmode"
 	"github.com/xuejike/opentools/internal/logx"
 	"path/filepath"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/xuejike/mygo-dsl/dsl"
 	"github.com/xuejike/opentools/internal/builtin/assets"
 	"github.com/xuejike/opentools/internal/eventbus"
+	"github.com/xuejike/opentools/internal/plugin/host/devapi"
 	"github.com/xuejike/opentools/internal/pluginregistry"
 	"github.com/xuejike/opentools/internal/pluginruntime"
 	"github.com/xuejike/opentools/internal/store"
@@ -33,6 +35,21 @@ func (l *Launcher) initPluginRuntime() {
 		return
 	}
 	l.bus = eventbus.New()
+	
+	// 初始化开发者模式管理器
+	l.devMgr = devmode.NewManager(dir)
+	if err := l.devMgr.Load(); err != nil {
+		logx.Infof("加载开发者模式配置失败: %v", err)
+	}
+	
+	// 创建开发者通道（如果启用）
+	var devChannel *devapi.DevChannel
+	if l.devMgr.IsEnabled() {
+		devChannel = devapi.NewDevChannel()
+		devChannel.SetEnabled(true)
+		logx.Infof("开发者模式已启用")
+	}
+	
 	rt, err := pluginruntime.New(pluginruntime.Options{
 		DataDir:       dir,
 		Builtin:       assets.FS,
@@ -41,6 +58,7 @@ func (l *Launcher) initPluginRuntime() {
 		Bus:           l.bus,
 		PluginManager: l.pluginMgr,
 		Settings:      l.db,
+		DevChannel:    devChannel,
 	})
 	if err != nil {
 		logx.Errorf("创建 wasm 插件运行时失败: %v", err)
@@ -62,6 +80,9 @@ func (l *Launcher) initPluginRuntime() {
 
 // closePluginRuntime 退出时释放运行时。
 func (l *Launcher) closePluginRuntime() {
+	if l.devHost != nil {
+		_ = l.devHost.Close()
+	}
 	if l.rt != nil {
 		_ = l.rt.Close(context.Background())
 	}
