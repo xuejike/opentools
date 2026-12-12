@@ -156,6 +156,19 @@ jobs:
             cd - > /dev/null
           done
 
+      - name: 运行集成测试
+        run: |
+          # 设置测试插件目录
+          export TEST_PLUGIN_DIR="$PWD/dist"
+          
+          # 运行包结构验证测试
+          echo "=== 包结构验证测试 ==="
+          go test -v ./internal/plugin/pkg/ -run TestIntegration
+          
+          # 运行端到端加载测试（WASM 加载到 Host 运行时）
+          echo "=== 端到端加载测试 ==="
+          go test -v -timeout 120s ./internal/plugin/host/ -run TestOtpEndToEnd
+
       - name: 上传插件包
         uses: actions/upload-artifact@v4
         with:
