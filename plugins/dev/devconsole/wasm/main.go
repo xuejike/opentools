@@ -51,12 +51,13 @@ type StateSnapshot struct {
 }
 
 type ResourceStats struct {
-	MemUsed    uint64 `json:"memUsed"`
-	MemTotal   uint64 `json:"memTotal"`
-	MemPeak    uint64 `json:"memPeak"`
-	CallCount  int64  `json:"callCount"`
-	MaxLatency int64  `json:"maxLatency"`
-	P95Latency int64  `json:"p95Latency"`
+	MemUsed      uint64 `json:"memUsed"`
+	MemTotal     uint64 `json:"memTotal"`
+	MemPeak      uint64 `json:"memPeak"`
+	CallCount    int64  `json:"callCount"`
+	MaxLatency   int64  `json:"maxLatency"`
+	P95Latency   int64  `json:"p95Latency"`
+	LastReloadAt int64  `json:"lastReloadAt"` // Unix 毫秒
 }
 
 func main() {}
@@ -139,7 +140,7 @@ func init() {
 		if len(a) > 0 {
 			_ = json.Unmarshal(a[0], &idx)
 		}
-		// TODO: 更新详情面板
+		refreshDetail(idx)
 		return nil
 	})
 
@@ -387,6 +388,96 @@ func refreshTimeline() {
 	app.Set("timelineDurationColors", durationColors)
 	app.Set("timelineRowBgs", rowBgs)
 	app.Set("timelineCount", len(times))
+	
+	// 保存事件列表供详情面板使用
+	app.Set("timelineEvents", resp.Events)
+}
+
+// refreshDetail 刷新详情面板
+func refreshDetail(idx int64) {
+	eventsVal, ok := app.Get("timelineEvents")
+	if !ok {
+		return
+	}
+	
+	events, ok := eventsVal.([]*TimelineEvent)
+	if !ok || int(idx) >= len(events) {
+		app.Set("detailTitle", "选择一条记录查看详情")
+		app.Set("detailMeta", "")
+		app.Set("detailJSON", "")
+		app.Set("detailCalls", []string{})
+		return
+	}
+	
+	e := events[idx]
+	
+	// 标题
+	title := formatMethod(e)
+	app.Set("detailTitle", title)
+	
+	// 元信息（时间 + 触发来源 + 耗时）
+	meta := fmt.Sprintf("%s · %s · %s",
+		e.Timestamp.Format("15:04:05.000"),
+		formatOrigin(e.Origin),
+		formatDuration(e))
+	app.Set("detailMeta", meta)
+	
+	// JSON 参数（格式化）
+	jsonStr := formatJSON(e.Data)
+	app.Set("detailJSON", jsonStr)
+	
+	// 关联调用
+	calls := extractRelatedCalls(e)
+	app.Set("detailCalls", calls)
+	app.Set("detailCallCount", len(calls))
+}
+
+// formatOrigin 格式化触发来源
+func formatOrigin(origin string) string {
+	switch origin {
+	case "console":
+		return "控制台"
+	case "otp_emit":
+		return "otp emit"
+	case "real":
+		return "真实触发"
+	default:
+		return origin
+	}
+}
+
+// formatJSON 格式化 JSON
+func formatJSON(data interface{}) string {
+	if data == nil {
+		return "{}"
+	}
+	
+	b, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		return fmt.Sprintf("%v", data)
+	}
+	return string(b)
+}
+
+// extractRelatedCalls 提取关联调用
+func extractRelatedCalls(e *TimelineEvent) []string {
+	// 从事件中关联调用信息
+	// 这里简化处理，实际应该从 DevChannel 查询 correlationId 关联的事件
+	calls := []string{}
+	
+	if data, ok := e.Data.(map[string]interface{}); ok {
+		if related, ok := data["relatedCalls"].([]interface{}); ok {
+			for _, r := range related {
+				if call, ok := r.(map[string]interface{}); ok {
+					method, _ := call["method"].(string)
+					duration, _ := call["duration"].(float64)
+					calls = append(calls, fmt.Sprintf("→ %s %.1fms", method, duration))
+				}
+			}
+		}
+	}
+	
+	return calls
 }
 
 // matchFilter 检查事件是否匹配过滤条件
@@ -531,8 +622,33 @@ func refreshMemory() {
 		return
 	}
 	
-	app.Set("memUsed", fmt.Sprintf("%.1f", float64(stats.MemUsed)/(1024*1024)))
-	app.Set("memTotal", fmt.Sprintf("%.0f", float64(stats.MemTotal)/(1024*1024)))
+	// 一位小数
+	memUsed := float64(stats.MemUsed) / (1024 * 1024)
+	memTotal := float64(stats.MemTotal) / (1024 * 1024)
+	app.Set("memUsed", fmt.Sprintf("%.1f", memUsed))
+	app.Set("memTotal", fmt.Sprintf("%.0f", memTotal))
+	
+	// 相对热重载时间
+	if stats.LastReloadAt > 0 {
+		ago := time.Since(time.UnixMilli(stats.LastReloadAt))
+		app.Set("lastReloadTime", formatRelativeTime(ago))
+	} else {
+		app.Set("lastReloadTime", "未重载")
+	}
+}
+
+// formatRelativeTime 格式化相对时间
+func formatRelativeTime(d time.Duration) string {
+	if d < time.Second {
+		return "刚刚"
+	}
+	if d < time.Minute {
+		return fmt.Sprintf("%.1f s 前", d.Seconds())
+	}
+	if d < time.Hour {
+		return fmt.Sprintf("%.0f min 前", d.Minutes())
+	}
+	return fmt.Sprintf("%.1f h 前", d.Hours())
 }
 
 // refreshPermissions 刷新权限列表

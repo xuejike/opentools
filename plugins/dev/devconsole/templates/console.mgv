@@ -2,30 +2,30 @@
   <!-- 开发者控制台 -->
   <column fill="parent">
     <!-- 顶栏 -->
-    <row padding="12 16" height="44" gap="16" align="center" :background="theme.surface">
-      <icon name="terminal" size="16" :color="theme.accent" />
-      <text font-size="14" font-weight="600">开发者控制台</text>
-      <divider vertical />
-      <!-- 插件选择 -->
-      <row gap="8" align="center" padding="4 12" radius="6" :background="theme.surfaceHover">
-        <icon :name="selectedPluginIcon" size="13" :color="theme.textMuted" />
-        <text font-size="12">{{ selectedPluginId }}</text>
-        <icon name="chevron-down" size="12" :color="theme.textMuted" />
+    <row padding="10 16" height="44" gap="12" align="center" :background="#1C1D22">
+      <icon name="terminal" size="16" color="#8AB4FF" />
+      <text font-size="13" font-weight="600" color="#F3F4F6">开发者控制台</text>
+      <divider vertical color="#2E3036" />
+      <!-- 插件选择 pill -->
+      <row gap="8" align="center" padding="4 12" radius="6" background="#262830">
+        <icon name="list-checks" size="13" color="#A78BFA" />
+        <text font-size="12" color="#E5E7EB">{{ selectedPluginId }}</text>
+        <icon name="chevron-down" size="12" color="#9CA3AF" />
       </row>
-      <!-- 连接状态 -->
-      <row gap="6" align="center">
-        <box width="7" height="7" radius="4" :background="isConnected ? '#22c55e' : '#ef4444'" />
-        <text font-size="12" :color="theme.textMuted">
+      <!-- 连接徽章 -->
+      <row gap="6" align="center" padding="4 10" radius="4" background="#1F3A2B">
+        <box width="7" height="7" radius="4" background="#34D399" />
+        <text font-size="11" font-weight="500" color="#6EE7B7">
           {{ connectionType }} · {{ isConnected ? '已连接' : '断开' }}
         </text>
       </row>
       <spacer />
-      <text font-size="11" :color="theme.textMuted">
+      <text font-size="11" color="#9CA3AF">
         热重载 {{ lastReloadTime }} · 内存 {{ memUsed }} / {{ memTotal }} MB
       </text>
       <button variant="ghost" @click="startRecording">
-        <icon name="circle-dot" size="12" color="#ef4444" />
-        <text font-size="12">录制</text>
+        <icon name="circle-dot" size="12" color="#F87171" />
+        <text font-size="12" color="#E5E7EB">录制</text>
       </button>
     </row>
 
@@ -99,7 +99,7 @@
               <!-- 参数 -->
               <box padding="12" radius="8" :background="theme.surfaceHover">
                 <text font-size="11" font-family="monospace" :color="theme.textMuted">
-                  {{ detailParams }}
+                  {{ detailJSON }}
                 </text>
               </box>
               <!-- 关联调用 -->
@@ -107,9 +107,8 @@
               <list :count="detailCallCount">
                 <item>
                   <row gap="8" align="center" padding="4 0">
-                    <icon :name="callIcon(i)" size="14" :color="callColor(i)" />
-                    <text font-size="11" grow="1">{{ callText(i) }}</text>
-                    <text font-size="10" :color="theme.textMuted">{{ callDuration(i) }}</text>
+                    <icon name="arrow-right" size="14" :color="theme.accent" />
+                    <text font-size="11" grow="1">{{ detailCalls[i] }}</text>
                   </row>
                 </item>
               </list>
