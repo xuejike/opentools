@@ -18,6 +18,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/xuejike/opentools/sdk/go/wasmrt"
@@ -337,18 +338,127 @@ func refreshTimeline() {
 		return
 	}
 	
-	// 转换为界面格式
-	rows := make([]any, len(resp.Events))
-	for i, e := range resp.Events {
-		rows[i] = map[string]interface{}{
-			"time":     e.Timestamp.Format("15:04:05.000"),
-			"type":     e.Type,
-			"method":   formatMethod(e),
-			"duration": formatDuration(e),
-			"origin":   e.Origin,
+	// 获取过滤条件
+	activeFilter := getString("activeFilter")
+	filterText := getString("filterText")
+	
+	// 转换为界面格式，应用过滤
+	times := make([]string, 0)
+	types := make([]string, 0)
+	methods := make([]string, 0)
+	durations := make([]string, 0)
+	badgeColors := make([]string, 0)
+	textColors := make([]string, 0)
+	durationColors := make([]string, 0)
+	rowBgs := make([]string, 0)
+	
+	for _, e := range resp.Events {
+		// 应用类型过滤
+		if !matchFilter(e, activeFilter, filterText) {
+			continue
+		}
+		
+		// 计算类型徽章颜色
+		badgeColor, textColor := getTypeBadgeColors(e.Type)
+		
+		// 计算耗时颜色（超预算警告）
+		durationMs := getDurationMs(e)
+		durationColor := "#9CA3AF" // 默认灰色
+		if durationMs > 100 {
+			durationColor = "#FCD34D" // 黄色
+		}
+		
+		times = append(times, e.Timestamp.Format("15:04:05.000"))
+		types = append(types, e.Type)
+		methods = append(methods, formatMethod(e))
+		durations = append(durations, formatDuration(e))
+		badgeColors = append(badgeColors, badgeColor)
+		textColors = append(textColors, textColor)
+		durationColors = append(durationColors, durationColor)
+		rowBgs = append(rowBgs, "transparent") // TODO: 根据选中状态设置
+	}
+	
+	app.Set("timelineTimes", times)
+	app.Set("timelineTypes", types)
+	app.Set("timelineMethods", methods)
+	app.Set("timelineDurations", durations)
+	app.Set("timelineBadgeColors", badgeColors)
+	app.Set("timelineTextColors", textColors)
+	app.Set("timelineDurationColors", durationColors)
+	app.Set("timelineRowBgs", rowBgs)
+	app.Set("timelineCount", len(times))
+}
+
+// matchFilter 检查事件是否匹配过滤条件
+func matchFilter(e *TimelineEvent, activeFilter, filterText string) bool {
+	// 类型过滤
+	switch activeFilter {
+	case "event":
+		if e.Type != "enter" && e.Type != "action" && e.Type != "change" {
+			return false
+		}
+	case "call":
+		if e.Type != "call" {
+			return false
+		}
+	case "error":
+		if e.Type != "error" {
+			return false
 		}
 	}
-	app.Set("timelineRows", rows)
+	
+	// 文本过滤
+	if filterText != "" {
+		method := formatMethod(e)
+		// 简单包含匹配
+		if !containsIgnoreCase(method, filterText) {
+			// 检查耗时过滤语法：耗时 > 10ms
+			if strings.HasPrefix(filterText, "耗时 > ") {
+				var threshold float64
+				fmt.Sscanf(filterText, "耗时 > %fms", &threshold)
+				if getDurationMs(e) <= threshold {
+					return false
+				}
+			} else {
+				return false
+			}
+		}
+	}
+	
+	return true
+}
+
+// containsIgnoreCase 忽略大小写的包含检查
+func containsIgnoreCase(s, substr string) bool {
+	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
+}
+
+// getTypeBadgeColors 根据类型返回徽章颜色
+func getTypeBadgeColors(eventType string) (badgeColor, textColor string) {
+	switch eventType {
+	case "enter", "action":
+		return "#26324D", "#E5E7EB" // 蓝底
+	case "call":
+		return "#26324D", "#E5E7EB" // 蓝底
+	case "db.query", "db.exec":
+		return "#2A2440", "#E5E7EB" // 紫底
+	case "state_set":
+		return "#1F3A2B", "#E5E7EB" // 绿底
+	case "error":
+		return "#3A2326", "#FCA5A5" // 红底
+	default:
+		return "#262830", "#9CA3AF" // 默认灰底
+	}
+}
+
+// getDurationMs 获取事件耗时（毫秒）
+func getDurationMs(e *TimelineEvent) float64 {
+	if data, ok := e.Data.(map[string]interface{}); ok {
+		if dur, ok := data["duration"].(float64); ok {
+			return dur
+		}
+	}
+	return 0
 }
 
 // refreshStateTree 刷新状态树

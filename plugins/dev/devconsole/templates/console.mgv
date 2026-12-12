@@ -72,14 +72,16 @@
             <list :count="timelineCount" state="list" @submit="selectTimeline">
               <item>
                 <row padding="6 16" gap="16" align="center" height="31"
-                     :background="isTimelineSelected(i) ? theme.accentAlpha : 'transparent'">
+                     :background="timelineRowBgs[i]">
                   <text width="90" font-size="11" font-family="monospace"
-                        :color="theme.textMuted">{{ timelineTime(i) }}</text>
-                  <badge :variant="timelineTypeVariant(i)" :label="timelineType(i)" />
+                        :color="theme.textMuted">{{ timelineTimes[i] }}</text>
+                  <box padding="2 8" radius="4" :background="timelineBadgeColors[i]">
+                    <text font-size="10" :color="timelineTextColors[i]">{{ timelineTypes[i] }}</text>
+                  </box>
                   <text grow="1" font-size="12" single-line
-                        :color="timelineColor(i)">{{ timelineMethod(i) }}</text>
+                        :color="timelineTextColors[i]">{{ timelineMethods[i] }}</text>
                   <text width="60" font-size="11" font-family="monospace"
-                        :color="timelineDurationColor(i)">{{ timelineDuration(i) }}</text>
+                        :color="timelineDurationColors[i]">{{ timelineDurations[i] }}</text>
                 </row>
               </item>
             </list>
