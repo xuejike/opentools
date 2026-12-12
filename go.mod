@@ -35,8 +35,6 @@ require (
 	modernc.org/memory v1.8.0 // indirect
 )
 
-replace github.com/xuejike/mygo-dsl => ../mygo-dsl
-
 replace github.com/xuejike/opentools/plugins/settings => ./plugins/settings
 
 replace github.com/xuejike/opentools/plugins/calcpad => ./plugins-market/calcpad
