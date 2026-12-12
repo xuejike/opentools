@@ -82,6 +82,8 @@ func init() {
 	app.Set("detailMeta", "")
 	app.Set("detailJSON", []any{})
 	app.Set("relatedCalls", []any{})
+	app.Set("selectedTimelineIndex", int64(-1)) // 选中的时间线索引
+	app.Set("editingStateKey", "") // 当前编辑的状态键
 	
 	// 状态树
 	app.Set("stateTree", []any{})
@@ -194,17 +196,57 @@ func init() {
 		if len(a) > 0 {
 			_ = json.Unmarshal(a[0], &idx)
 		}
+		// 设置选中的时间线索引
+		app.Set("selectedTimelineIndex", idx)
 		refreshDetail(idx)
+		// 刷新时间线以更新行背景
+		refreshTimeline()
 		return nil
 	})
 
 	app.Action("toggleStateNode", func(a []json.RawMessage) error {
-		// TODO: 实现状态树展开/收起
+		idx := int64(0)
+		if len(a) > 0 {
+			_ = json.Unmarshal(a[0], &idx)
+		}
+		
+		// 获取当前展开状态
+		expandedVal, ok := app.Get("stateTreeExpanded")
+		if !ok {
+			return nil
+		}
+		expanded, ok := expandedVal.([]bool)
+		if !ok || int(idx) >= len(expanded) {
+			return nil
+		}
+		
+		// 切换展开状态
+		expanded[idx] = !expanded[idx]
+		app.Set("stateTreeExpanded", expanded)
+		
+		// 刷新状态树
+		refreshStateTree()
 		return nil
 	})
 
 	app.Action("beginStateEdit", func(a []json.RawMessage) error {
-		// TODO: 实现状态编辑开始
+		idx := int64(0)
+		if len(a) > 0 {
+			_ = json.Unmarshal(a[0], &idx)
+		}
+		
+		// 获取当前编辑的键
+		keysVal, ok := app.Get("stateTreeKeys")
+		if !ok {
+			return nil
+		}
+		keys, ok := keysVal.([]string)
+		if !ok || int(idx) >= len(keys) {
+			return nil
+		}
+		
+		// 设置当前编辑的键
+		app.Set("editingStateKey", keys[idx])
 		return nil
 	})
 
@@ -489,6 +531,15 @@ func refreshTimeline() {
 	durationColors := make([]string, 0)
 	rowBgs := make([]string, 0)
 	
+	// 获取选中的时间线索引
+	selectedIdx := int64(-1)
+	if idxVal, ok := app.Get("selectedTimelineIndex"); ok {
+		if idx, ok := idxVal.(int64); ok {
+			selectedIdx = idx
+		}
+	}
+	
+	rowIndex := int64(0)
 	for _, e := range resp.Events {
 		// 应用类型过滤
 		if !matchFilter(e, activeFilter, filterText) {
@@ -505,6 +556,12 @@ func refreshTimeline() {
 			durationColor = "#FCD34D" // 黄色
 		}
 		
+		// 设置行背景（选中行高亮）
+		rowBg := "transparent"
+		if rowIndex == selectedIdx {
+			rowBg = "#232A3D" // 选中行背景色
+		}
+		
 		times = append(times, e.Timestamp.Format("15:04:05.000"))
 		types = append(types, e.Type)
 		methods = append(methods, formatMethod(e))
@@ -512,7 +569,8 @@ func refreshTimeline() {
 		badgeColors = append(badgeColors, badgeColor)
 		textColors = append(textColors, textColor)
 		durationColors = append(durationColors, durationColor)
-		rowBgs = append(rowBgs, "transparent") // TODO: 根据选中状态设置
+		rowBgs = append(rowBgs, rowBg)
+		rowIndex++
 	}
 	
 	app.Set("timelineTimes", times)
@@ -732,7 +790,9 @@ func flattenStateTree(prefix string, state map[string]interface{}, keys, values 
 		
 		*keys = append(*keys, key)
 		*depths = append(*depths, depth)
-		*patched = append(*patched, false) // TODO: 从 DevChannel 获取最近补丁
+		// 简化处理：暂时不标记补丁状态
+		// TODO: 从 DevChannel 获取最近补丁信息
+		*patched = append(*patched, false)
 		
 		switch val := v.(type) {
 		case map[string]interface{}:
