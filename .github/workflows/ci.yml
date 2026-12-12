@@ -25,6 +25,10 @@ jobs:
         with:
           bun-version: latest
 
+      - name: 安装 MyGo 构建工具
+        run: |
+          go install github.com/egoist/mygo/cmd/mygo@v0.11.1
+
       - name: 下载依赖
         run: go mod download
 
@@ -43,7 +47,7 @@ jobs:
 
       - name: 构建 Windows 安装包
         run: |
-          go run github.com/egoist/mygo/cmd/mygo build -windows -out build
+          mygo build -windows -out build
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
