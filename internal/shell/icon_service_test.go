@@ -81,7 +81,7 @@ func TestIconService_EnsureSkipLoaded(t *testing.T) {
 
 // TestIconService_EnsureQueueFull 测试队列满时的处理。
 func TestIconService_EnsureQueueFull(t *testing.T) {
-	// 创建一个队列容量为 2 的服务
+	// 创建一个队列容量为 2 的服务，不启动 worker
 	s := &IconService{
 		icons:       make(map[string]*ui.Bitmap),
 		iconHandles: make(map[string]string),
@@ -89,7 +89,7 @@ func TestIconService_EnsureQueueFull(t *testing.T) {
 		iconPending: make(map[string]bool),
 		fileCache:   nil,
 	}
-	go s.worker()
+	// 注意：不启动 worker，这样队列会保持满的状态
 
 	// 填满队列
 	s.ensure("a.exe")
@@ -101,5 +101,13 @@ func TestIconService_EnsureQueueFull(t *testing.T) {
 	// c.exe 不应在 pending 中（因为请求被丢弃）
 	if s.iconPending["c.exe"] {
 		t.Error("队列满时请求应被丢弃，不应加入 pending")
+	}
+
+	// a.exe 和 b.exe 应该在 pending 中
+	if !s.iconPending["a.exe"] {
+		t.Error("a.exe 应该在 pending 中")
+	}
+	if !s.iconPending["b.exe"] {
+		t.Error("b.exe 应该在 pending 中")
 	}
 }
