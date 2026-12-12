@@ -9,8 +9,8 @@
 
 - [x] 2.1 `plugins/dev/devconsole` 三件套：plugin.json（`host.dev.*` + db）、wasm/main.go（wasmrt 处理器）、templates/console.mgv
 - [x] 2.2 状态契约：`ui.state`/`ui.actions` 声明，pluginruntime 端到端一致性测试
-- [ ] 2.3 时间线传输：10Hz 批量 poll + ot_on_event 摘要节流；事件风暴 1000/s 压测不卡死
-- [ ] 2.4 内置登记与门控：`buildbuiltin` 产物内嵌；PluginLoader 仅在开发者模式开启时登记控制台
+- [x] 2.3 时间线传输：10Hz 批量 poll + ot_on_event 摘要节流；事件风暴 1000/s 压测不卡死
+- [x] 2.4 内置登记与门控：`buildbuiltin` 产物内嵌；PluginLoader 仅在开发者模式开启时登记控制台
 
 ## 3. 时间线页对齐（设计稿 1717683234:708）
 

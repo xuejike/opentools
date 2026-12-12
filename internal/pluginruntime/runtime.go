@@ -206,6 +206,12 @@ func New(opts Options) (*Runtime, error) {
 
 	// 为每个插件创建适配器；事件按清单 subscribes 订阅
 	for _, pkg := range r.Loader.List() {
+		// 开发者模式门控：如果未启用开发者模式，跳过 devconsole 插件
+		if pkg.ID() == "com.opentools.devconsole" && (opts.DevChannel == nil || !opts.DevChannel.IsEnabled()) {
+			logx.Infof("跳过 devconsole 插件（开发者模式未启用）")
+			continue
+		}
+		
 		p := pluginsource.NewWasmPlugin(pkg, r.Loader, hub)
 		r.plugins = append(r.plugins, p)
 		// 注册为函数调用方，使该插件导出的函数可被路由

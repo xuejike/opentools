@@ -108,8 +108,8 @@ func init() {
 	// 进入时检查开发者模式状态
 	app.OnEnterFn = func(e wasmrt.Enter) error {
 		checkDevStatus()
-		// 注册定时轮询（1秒间隔）
-		wasmrt.TimerEvery("devconsole-poll", time.Second, nil)
+		// 注册定时轮询（100ms = 10Hz）
+		wasmrt.TimerEvery("devconsole-poll", 100*time.Millisecond, nil)
 		return nil
 	}
 

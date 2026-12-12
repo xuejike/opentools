@@ -43,6 +43,7 @@ func main() {
 	out := filepath.Join(root, "internal", "builtin", "assets")
 
 	built := 0
+	// 扫描 plugins/ 下的直接子目录
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -56,6 +57,28 @@ func main() {
 		}
 		built++
 	}
+	
+	// 扫描 plugins/dev/ 下的开发者工具插件
+	devDir := filepath.Join(root, "plugins", "dev")
+	if exists(devDir) {
+		devEntries, err := os.ReadDir(devDir)
+		if err == nil {
+			for _, e := range devEntries {
+				if !e.IsDir() {
+					continue
+				}
+				dir := filepath.Join(devDir, e.Name())
+				if !exists(filepath.Join(dir, "plugin.json")) || !exists(filepath.Join(dir, "wasm")) {
+					continue
+				}
+				if err := build(dir, out); err != nil {
+					fatal(fmt.Errorf("构建 dev/%s 失败: %w", e.Name(), err))
+				}
+				built++
+			}
+		}
+	}
+	
 	fmt.Printf("完成：%d 个内置 wasm 插件 -> %s\n", built, out)
 }
 
