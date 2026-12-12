@@ -82,11 +82,22 @@ func init() {
 	app.Set("detailMeta", "")
 	app.Set("detailJSON", []any{})
 	app.Set("relatedCalls", []any{})
+	
+	// 状态树
 	app.Set("stateTree", []any{})
+	app.Set("stateTreeKeys", []string{})
+	app.Set("stateTreeValues", []string{})
+	app.Set("stateTreeDepths", []int{})
+	app.Set("stateTreeColors", []string{})
+	app.Set("stateTreePatched", []bool{})
+	app.Set("stateTreeExpanded", []bool{})
+	
+	// 模拟器
 	app.Set("simType", "enter")
 	app.Set("simFeature", "")
 	app.Set("simText", "")
 	app.Set("simCommand", "")
+	
 	app.Set("quickTriggers", []any{
 		map[string]string{"id": "clipboard", "label": "剪贴板变化"},
 		map[string]string{"id": "panel_show", "label": "面板显示"},
@@ -191,6 +202,25 @@ func init() {
 			return fmt.Errorf("模拟触发失败: %w", err)
 		}
 		
+		return nil
+	})
+	
+	// 模拟器表单更新
+	app.Action("updateSimType", func(a []json.RawMessage) error {
+		app.Set("simType", str(a, 0))
+		updateSimCommand()
+		return nil
+	})
+	
+	app.Action("updateSimFeature", func(a []json.RawMessage) error {
+		app.Set("simFeature", str(a, 0))
+		updateSimCommand()
+		return nil
+	})
+	
+	app.Action("updateSimText", func(a []json.RawMessage) error {
+		app.Set("simText", str(a, 0))
+		updateSimCommand()
 		return nil
 	})
 
@@ -567,43 +597,84 @@ func refreshStateTree() {
 		return
 	}
 	
-	// 转换为界面格式（扁平化）
-	tree := make([]any, 0)
-	flattenState("", snapshot.State, &tree, 0)
-	app.Set("stateTree", tree)
+	// 转换为界面格式（树形展开）
+	keys := make([]string, 0)
+	values := make([]string, 0)
+	depths := make([]int, 0)
+	colors := make([]string, 0)
+	patched := make([]bool, 0)
+	expanded := make([]bool, 0)
+	
+	flattenStateTree("", snapshot.State, &keys, &values, &depths, &colors, &patched, &expanded, 0)
+	
+	app.Set("stateTreeKeys", keys)
+	app.Set("stateTreeValues", values)
+	app.Set("stateTreeDepths", depths)
+	app.Set("stateTreeColors", colors)
+	app.Set("stateTreePatched", patched)
+	app.Set("stateTreeExpanded", expanded)
+	app.Set("stateNodeCount", len(keys))
 }
 
-// flattenState 扁平化状态树
-func flattenState(prefix string, state map[string]interface{}, tree *[]any, depth int) {
+// flattenStateTree 扁平化状态树（树形展开）
+func flattenStateTree(prefix string, state map[string]interface{}, keys, values *[]string, depths *[]int, colors *[]string, patched *[]bool, expanded *[]bool, depth int) {
 	for k, v := range state {
 		key := k
 		if prefix != "" {
 			key = prefix + "." + k
 		}
 		
+		*keys = append(*keys, key)
+		*depths = append(*depths, depth)
+		*patched = append(*patched, false) // TODO: 从 DevChannel 获取最近补丁
+		
 		switch val := v.(type) {
 		case map[string]interface{}:
-			*tree = append(*tree, map[string]interface{}{
-				"key":    key,
-				"value":  "{...}",
-				"depth":  depth,
-				"expand": true,
-			})
-			flattenState(key, val, tree, depth+1)
+			*values = append(*values, "{...}")
+			*colors = append(*colors, "#8AB4FF") // 键名蓝色
+			*expanded = append(*expanded, true)
+			// 递归展开子节点
+			flattenStateTree(key, val, keys, values, depths, colors, patched, expanded, depth+1)
 		case []interface{}:
-			*tree = append(*tree, map[string]interface{}{
-				"key":    key,
-				"value":  fmt.Sprintf("Array(%d)", len(val)),
-				"depth":  depth,
-				"expand": true,
-			})
+			*values = append(*values, fmt.Sprintf("Array(%d)", len(val)))
+			*colors = append(*colors, "#A5B4FC") // 数组下标紫色
+			*expanded = append(*expanded, true)
+			// 展开数组元素
+			for i, item := range val {
+				*keys = append(*keys, fmt.Sprintf("%s[%d]", key, i))
+				*depths = append(*depths, depth+1)
+				*patched = append(*patched, false)
+				if itemMap, ok := item.(map[string]interface{}); ok {
+					*values = append(*values, fmt.Sprintf("%v", itemMap))
+					*colors = append(*colors, "#E5E7EB")
+					*expanded = append(*expanded, false)
+				} else {
+					*values = append(*values, fmt.Sprintf("%v", item))
+					color := getValueColor(item)
+					*colors = append(*colors, color)
+					*expanded = append(*expanded, false)
+				}
+			}
 		default:
-			*tree = append(*tree, map[string]interface{}{
-				"key":   key,
-				"value": fmt.Sprintf("%v", val),
-				"depth": depth,
-			})
+			*values = append(*values, fmt.Sprintf("%v", val))
+			color := getValueColor(val)
+			*colors = append(*colors, color)
+			*expanded = append(*expanded, false)
 		}
+	}
+}
+
+// getValueColor 根据值类型返回颜色
+func getValueColor(v interface{}) string {
+	switch v.(type) {
+	case float64, int, int64:
+		return "#FCD34D" // 数字黄色
+	case bool:
+		return "#8AB4FF" // 布尔蓝色
+	case string:
+		return "#E5E7EB" // 字符串白色
+	default:
+		return "#9CA3AF" // 其他灰色
 	}
 }
 
@@ -649,6 +720,24 @@ func formatRelativeTime(d time.Duration) string {
 		return fmt.Sprintf("%.0f min 前", d.Minutes())
 	}
 	return fmt.Sprintf("%.1f h 前", d.Hours())
+}
+
+// updateSimCommand 更新等价命令预览
+func updateSimCommand() {
+	simType := getString("simType")
+	simFeature := getString("simFeature")
+	simText := getString("simText")
+	
+	// 构建等价命令
+	cmd := fmt.Sprintf("otp emit %s", simType)
+	if simFeature != "" {
+		cmd += fmt.Sprintf(" --code %s", simFeature)
+	}
+	if simText != "" {
+		cmd += fmt.Sprintf(" --text %q", simText)
+	}
+	
+	app.Set("simCommand", cmd)
 }
 
 // refreshPermissions 刷新权限列表

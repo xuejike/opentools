@@ -121,76 +121,119 @@
     <!-- 状态树/模拟器标签页 -->
     <row v-if="activeTab === 'state'" grow="1">
       <!-- 左侧状态树 -->
-      <column width="400" fill="parent">
+      <column width="400" fill="parent" background="#1C1D22">
         <row padding="12 16" height="32" gap="8" align="center">
-          <text font-size="12" font-weight="600" grow="1">状态树（可直接编辑）</text>
-          <text font-size="10" :color="theme.textMuted">高亮 = 最近一次补丁</text>
+          <text font-size="13" font-weight="600" color="#F3F4F6" grow="1">状态树（可直接编辑）</text>
+          <text font-size="11" color="#9CA3AF">高亮 = 最近一次补丁</text>
         </row>
         <scroll grow="1">
           <column padding="12 16" gap="4">
             <list :count="stateNodeCount">
               <item>
-                <row gap="8" align="center" height="22"
-                     :background="stateHighlighted(i) ? theme.accentAlpha : 'transparent'"
+                <row gap="8" align="center" height="26"
+                     :background="stateTreePatched[i] ? '#22301F' : 'transparent'"
                      radius="4" padding="4 8">
-                  <text font-size="11" font-family="monospace" :color="theme.textMuted"
-                        width="{{ stateIndent(i) }}">
+                  <!-- 缩进 -->
+                  <text font-size="11" font-family="monospace" color="#6B7280"
+                        :width="stateTreeDepths[i] * 16">
                   </text>
-                  <text font-size="11" font-family="monospace" :color="stateKeyColor(i)">
-                    {{ stateKey(i) }}
+                  <!-- 展开/收起图标 -->
+                  <icon v-if="stateTreeExpanded[i]" name="chevron-down" size="12" color="#9CA3AF" />
+                  <icon v-else name="chevron-right" size="12" color="#9CA3AF" />
+                  <!-- 键名 -->
+                  <text font-size="11" font-family="monospace" color="#8AB4FF">
+                    {{ stateTreeKeys[i] }}
                   </text>
-                  <text font-size="11" font-family="monospace" :color="stateValueColor(i)">
-                    {{ stateValue(i) }}
-                  </text>
+                  <text font-size="11" font-family="monospace" color="#6B7280">:</text>
+                  <!-- 值（可编辑） -->
+                  <box padding="2 6" radius="3" background="#262830" border="1px solid #3B82F6">
+                    <text font-size="11" font-family="monospace" :color="stateTreeColors[i]">
+                      {{ stateTreeValues[i] }}
+                    </text>
+                  </box>
                 </row>
               </item>
             </list>
           </column>
         </scroll>
-        <text font-size="10" padding="8 16" :color="theme.textMuted">
+        <text font-size="11" padding="8 16" color="#9CA3AF">
           修改后等价于用户操作的 v-model，会投递 change 事件给插件。
         </text>
       </column>
 
-      <divider vertical />
+      <divider vertical color="#2E3036" />
 
       <!-- 右侧模拟器 -->
-      <scroll grow="1" padding="16">
+      <scroll grow="1" padding="16" background="#16171B">
         <column gap="16">
-          <!-- 模拟触发 -->
-          <text font-size="12" font-weight="600">模拟触发</text>
-          <row gap="8">
-            <text-input v-model="triggerCode" bind="input" bare grow="1" font-size="12"
-                        placeholder="enter code=todo" monospace />
-            <button variant="ghost" @click="sendTrigger">发送</button>
-          </row>
+          <!-- 模拟触发卡片 -->
+          <column padding="14" radius="8" background="#1C1D22" gap="12">
+            <text font-size="13" font-weight="600" color="#F3F4F6">模拟触发</text>
+            
+            <!-- 类型选择 -->
+            <row gap="12" align="center">
+              <text font-size="12" color="#9CA3AF" width="60">类型</text>
+              <select v-model="simType" @change="updateSimType" grow="1" height="30"
+                      background="#262830" color="#E5E7EB">
+                <option value="enter">enter（文本指令）</option>
+                <option value="search">search</option>
+                <option value="action">action</option>
+                <option value="change">change</option>
+                <option value="clipboard">clipboard</option>
+                <option value="shortcut">shortcut</option>
+                <option value="timer">timer</option>
+              </select>
+            </row>
+            
+            <!-- 功能选择 -->
+            <row gap="12" align="center">
+              <text font-size="12" color="#9CA3AF" width="60">功能</text>
+              <text-input v-model="simFeature" @input="updateSimFeature" grow="1" height="30"
+                          background="#262830" color="#E5E7EB" placeholder="feature code" />
+            </row>
+            
+            <!-- 文本输入 -->
+            <row gap="12" align="center">
+              <text font-size="12" color="#9CA3AF" width="60">文本</text>
+              <text-input v-model="simText" @input="updateSimText" grow="1" height="30"
+                          background="#262830" color="#E5E7EB" placeholder="输入文本" />
+            </row>
+            
+            <!-- 等价命令预览 -->
+            <text font-size="11" color="#6B7280" font-family="monospace">
+              等价命令：{{ simCommand }}
+            </text>
+            
+            <!-- 触发按钮 -->
+            <button @click="simTrigger" background="#3B82F6" color="#FFFFFF" height="30" width="69">
+              触发
+            </button>
+          </column>
 
           <!-- 快捷触发 -->
-          <text font-size="12" font-weight="600">快捷触发</text>
-          <list :count="quickTriggerCount">
-            <item>
-              <button variant="ghost" @click="fireQuickTrigger(i)" grow="1">
-                {{ quickTriggerLabel(i) }}
+          <column padding="14" radius="8" background="#1C1D22" gap="12">
+            <text font-size="13" font-weight="600" color="#F3F4F6">快捷触发</text>
+            <row gap="8" wrap="wrap">
+              <button v-for="trigger in quickTriggers" @click="fireQuickTrigger(trigger.id)"
+                      background="#262830" color="#E5E7EB" height="28" padding="4 12" radius="4">
+                {{ trigger.label }}
               </button>
-            </item>
-          </list>
+            </row>
+          </column>
 
           <!-- 故障注入 -->
-          <text font-size="12" font-weight="600">故障注入</text>
-          <row gap="8" wrap="wrap">
-            <button v-for="fault in faults" variant="outline" @click="injectFault(fault.id)">
-              {{ fault.label }}
-            </button>
-          </row>
-          <list :count="faultParamCount">
-            <item>
-              <row gap="8" align="center" height="22">
-                <text font-size="11" width="100">{{ faultParamName(i) }}</text>
-                <text-input v-model="faultParamValue(i)" bind="input" bare grow="1" 
-                            font-size="11" monospace />
-              </row>
-            </item>
-          </list>
+          <column padding="14" radius="8" background="#1C1D22" gap="12">
+            <text font-size="13" font-weight="600" color="#F3F4F6">故障注入</text>
+            <list :count="4">
+              <item>
+                <row gap="12" align="center" height="30">
+                  <text font-size="12" color="#E5E7EB" grow="1">{{ faults[i].label }}</text>
+                  <switch :value="faults[i].on" @change="toggleFault(faults[i].id, $event)"
+                          width="38" height="22" activeColor="#3B82F6" inactiveColor="#3A3D46" />
+                </row>
+              </item>
+            </list>
+          </column>
         </column>
       </scroll>
     </row>
