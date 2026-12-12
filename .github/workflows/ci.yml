@@ -117,8 +117,8 @@ jobs:
             echo "=== 构建插件: $plugin ==="
             cd "$plugin"
             
-            # 下载依赖
-            go mod download
+            # 整理依赖
+            go mod tidy
             
             # 代码检查
             go vet ./...
