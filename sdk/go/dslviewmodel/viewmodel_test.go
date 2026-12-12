@@ -1,6 +1,7 @@
 package dslviewmodel
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -65,26 +66,26 @@ func TestOnChanged(t *testing.T) {
 	vm := NewDSLViewModel()
 	vm.DefineField("value", 0)
 
-	called := false
-	var oldVal, newVal interface{}
+	var called atomic.Bool
+	var oldVal, newVal atomic.Value
 
 	vm.OnChanged("value", func(old, new interface{}) {
-		called = true
-		oldVal = old
-		newVal = new
+		called.Store(true)
+		oldVal.Store(old)
+		newVal.Store(new)
 	})
 
 	vm.Set("value", 42)
 	time.Sleep(50 * time.Millisecond)
 
-	if !called {
+	if !called.Load() {
 		t.Error("handler not called")
 	}
-	if oldVal != 0 {
-		t.Errorf("expected old value 0, got %v", oldVal)
+	if oldVal.Load() != 0 {
+		t.Errorf("expected old value 0, got %v", oldVal.Load())
 	}
-	if newVal != 42 {
-		t.Errorf("expected new value 42, got %v", newVal)
+	if newVal.Load() != 42 {
+		t.Errorf("expected new value 42, got %v", newVal.Load())
 	}
 }
 
@@ -128,9 +129,9 @@ func TestManualMode(t *testing.T) {
 	vm := NewDSLViewModel()
 	vm.DefineField("value", 0)
 
-	handlerCalled := false
+	var handlerCalled atomic.Bool
 	vm.OnChanged("value", func(old, new interface{}) {
-		handlerCalled = true
+		handlerCalled.Store(true)
 	})
 
 	vm.BeginManual()
@@ -140,7 +141,7 @@ func TestManualMode(t *testing.T) {
 
 	// 处理器不应该被调用
 	time.Sleep(50 * time.Millisecond)
-	if handlerCalled {
+	if handlerCalled.Load() {
 		t.Error("handler should not be called in manual mode")
 	}
 
@@ -151,7 +152,7 @@ func TestManualMode(t *testing.T) {
 	if changes["value"] != 20 {
 		t.Errorf("expected value=20, got %v", changes["value"])
 	}
-	if !handlerCalled {
+	if !handlerCalled.Load() {
 		t.Error("handler should be called after flush")
 	}
 }
@@ -160,16 +161,16 @@ func TestEchoSuppress(t *testing.T) {
 	vm := NewDSLViewModel()
 	vm.DefineField("input", "")
 
-	handlerCalled := false
+	var handlerCalled atomic.Bool
 	vm.OnChanged("input", func(old, new interface{}) {
-		handlerCalled = true
+		handlerCalled.Store(true)
 	})
 
 	// 使用回声抑制设置
 	vm.SetWithEchoSuppress("input", "test")
 	time.Sleep(50 * time.Millisecond)
 
-	if handlerCalled {
+	if handlerCalled.Load() {
 		t.Error("handler should not be called with echo suppress")
 	}
 }
