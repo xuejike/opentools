@@ -113,10 +113,36 @@ func init() {
 		map[string]any{"id": "event_storm", "label": "事件风暴（每秒 1000 次）", "on": false},
 	})
 	app.Set("recording", false)
+	// 权限页
 	app.Set("permRows", []any{})
-	app.Set("resourceRows", []any{})
-	app.Set("dbTables", []any{})
+	app.Set("permNames", []string{})
+	app.Set("permStatus", []string{})
+	app.Set("permGranted", []bool{})
+	
+	// 资源页
+	app.Set("memUsed", "0")
+	app.Set("memTotal", "0")
+	app.Set("memPeak", "0")
+	app.Set("callCount", "0")
+	app.Set("maxLatency", "0")
+	app.Set("p95Latency", "0")
+	app.Set("dbSize", "0")
+	
+	// 数据库页
+	app.Set("dbTables", []string{})
+	app.Set("dbQuery", "")
+	app.Set("dbResult", "")
+	
+	// 日志页
 	app.Set("logRows", []any{})
+	app.Set("logTimes", []string{})
+	app.Set("logLevels", []string{})
+	app.Set("logMessages", []string{})
+	app.Set("logFilter", "all")
+	
+	// 录制
+	app.Set("recording", false)
+	app.Set("recordedEvents", 0)
 
 	// 进入时检查开发者模式状态
 	app.OnEnterFn = func(e wasmrt.Enter) error {
@@ -136,7 +162,24 @@ func init() {
 	})
 
 	app.Action("switchTab", func(a []json.RawMessage) error {
-		app.Set("activeTab", str(a, 0))
+		tab := str(a, 0)
+		app.Set("activeTab", tab)
+		
+		// 根据标签页刷新相应数据
+		switch tab {
+		case "timeline":
+			refreshTimeline()
+		case "state":
+			refreshStateTree()
+		case "permissions":
+			refreshPermissions()
+		case "resources":
+			refreshResources()
+		case "database":
+			refreshDatabase()
+		case "logs":
+			refreshLogs()
+		}
 		return nil
 	})
 
@@ -268,18 +311,63 @@ func init() {
 	})
 
 	app.Action("startRecording", func(a []json.RawMessage) error {
+		pluginID := getSelectedPlugin()
+		if pluginID == "" {
+			return fmt.Errorf("未选择插件")
+		}
+		
+		var result map[string]bool
+		err := wasmrt.Call("host.dev.recording.start", map[string]interface{}{
+			"pluginId": pluginID,
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("录制开始失败: %w", err)
+		}
+		
 		app.Set("recording", true)
-		// TODO: 调用 host.dev.export 开始录制
+		app.Set("recordedEvents", 0)
 		return nil
 	})
-
+	
 	app.Action("stopRecording", func(a []json.RawMessage) error {
+		pluginID := getSelectedPlugin()
+		if pluginID == "" {
+			return fmt.Errorf("未选择插件")
+		}
+		
+		var result map[string]interface{}
+		err := wasmrt.Call("host.dev.recording.stop", map[string]interface{}{
+			"pluginId": pluginID,
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("录制停止失败: %w", err)
+		}
+		
 		app.Set("recording", false)
+		if events, ok := result["events"].(float64); ok {
+			app.Set("recordedEvents", int(events))
+		}
 		return nil
 	})
-
-	app.Action("exportScenario", func(a []json.RawMessage) error {
-		// TODO: 调用 host.dev.export 导出场景
+	
+	app.Action("exportRecording", func(a []json.RawMessage) error {
+		pluginID := getSelectedPlugin()
+		if pluginID == "" {
+			return fmt.Errorf("未选择插件")
+		}
+		
+		var result map[string]interface{}
+		err := wasmrt.Call("host.dev.recording.export", map[string]interface{}{
+			"pluginId": pluginID,
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("导出失败: %w", err)
+		}
+		
+		// 显示导出结果
+		if path, ok := result["path"].(string); ok {
+			app.Set("exportPath", path)
+		}
 		return nil
 	})
 
@@ -297,6 +385,24 @@ func init() {
 		
 		// 刷新权限列表
 		refreshPermissions()
+		return nil
+	})
+	
+	app.Action("setLogFilter", func(a []json.RawMessage) error {
+		filter := str(a, 0)
+		app.Set("logFilter", filter)
+		refreshLogs()
+		return nil
+	})
+	
+	app.Action("executeDBQuery", func(a []json.RawMessage) error {
+		executeDBQuery()
+		return nil
+	})
+	
+	app.Action("setDBQuery", func(a []json.RawMessage) error {
+		query := str(a, 0)
+		app.Set("dbQuery", query)
 		return nil
 	})
 
@@ -755,11 +861,128 @@ func refreshPermissions() {
 		return
 	}
 	
-	rows := make([]any, len(perms))
-	for i, p := range perms {
-		rows[i] = p
+	names := make([]string, 0, len(perms))
+	status := make([]string, 0, len(perms))
+	granted := make([]bool, 0, len(perms))
+	
+	for _, p := range perms {
+		name, _ := p["name"].(string)
+		isGranted, _ := p["granted"].(bool)
+		
+		names = append(names, name)
+		if isGranted {
+			status = append(status, "granted")
+			granted = append(granted, true)
+		} else {
+			status = append(status, "denied")
+			granted = append(granted, false)
+		}
 	}
-	app.Set("permRows", rows)
+	
+	app.Set("permNames", names)
+	app.Set("permStatus", status)
+	app.Set("permGranted", granted)
+	app.Set("pluginPermCount", len(names))
+}
+
+// refreshResources 刷新资源统计
+func refreshResources() {
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	var stats ResourceStats
+	err := wasmrt.Call("host.dev.stats", map[string]interface{}{
+		"pluginId": pluginID,
+	}, &stats)
+	if err != nil {
+		return
+	}
+	
+	app.Set("memUsed", fmt.Sprintf("%.1f", float64(stats.MemUsed)/(1024*1024)))
+	app.Set("memTotal", fmt.Sprintf("%.0f", float64(stats.MemTotal)/(1024*1024)))
+	app.Set("memPeak", fmt.Sprintf("%.1f", float64(stats.MemPeak)/(1024*1024)))
+	app.Set("callCount", fmt.Sprintf("%d", stats.CallCount))
+	app.Set("maxLatency", fmt.Sprintf("%.1f", float64(stats.MaxLatency)))
+	app.Set("p95Latency", fmt.Sprintf("%.1f", float64(stats.P95Latency)))
+}
+
+// refreshDatabase 刷新数据库表列表
+func refreshDatabase() {
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	var tables []string
+	err := wasmrt.Call("host.dev.db.tables", map[string]interface{}{
+		"pluginId": pluginID,
+	}, &tables)
+	if err != nil {
+		return
+	}
+	
+	app.Set("dbTables", tables)
+}
+
+// executeDBQuery 执行只读 SQL 查询
+func executeDBQuery() {
+	pluginID := getSelectedPlugin()
+	query := getString("dbQuery")
+	if pluginID == "" || query == "" {
+		return
+	}
+	
+	var result string
+	err := wasmrt.Call("host.dev.db.query", map[string]interface{}{
+		"pluginId": pluginID,
+		"query":    query,
+	}, &result)
+	if err != nil {
+		app.Set("dbResult", fmt.Sprintf("错误: %v", err))
+		return
+	}
+	
+	app.Set("dbResult", result)
+}
+
+// refreshLogs 刷新日志
+func refreshLogs() {
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	filter := getString("logFilter")
+	
+	var logs []map[string]interface{}
+	err := wasmrt.Call("host.dev.logs", map[string]interface{}{
+		"pluginId": pluginID,
+		"filter":   filter,
+	}, &logs)
+	if err != nil {
+		return
+	}
+	
+	times := make([]string, 0, len(logs))
+	levels := make([]string, 0, len(logs))
+	messages := make([]string, 0, len(logs))
+	
+	for _, log := range logs {
+		t, _ := log["time"].(string)
+		level, _ := log["level"].(string)
+		msg, _ := log["message"].(string)
+		
+		times = append(times, t)
+		levels = append(levels, level)
+		messages = append(messages, msg)
+	}
+	
+	app.Set("logTimes", times)
+	app.Set("logLevels", levels)
+	app.Set("logMessages", messages)
+	app.Set("logCount", len(times))
 }
 
 // getSelectedPlugin 获取当前选中的插件 ID

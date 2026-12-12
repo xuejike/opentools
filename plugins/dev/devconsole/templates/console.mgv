@@ -23,10 +23,22 @@
       <text font-size="11" color="#9CA3AF">
         热重载 {{ lastReloadTime }} · 内存 {{ memUsed }} / {{ memTotal }} MB
       </text>
-      <button variant="ghost" @click="startRecording">
-        <icon name="circle-dot" size="12" color="#F87171" />
-        <text font-size="12" color="#E5E7EB">录制</text>
-      </button>
+      <row gap="8" align="center">
+        <box v-if="recording" width="8" height="8" radius="4" background="#F87171" />
+        <button @click="recording ? stopRecording() : startRecording()"
+                :background="recording ? '#3A2326' : '#262830'" height="28" padding="4 12" radius="4">
+          <row gap="6" align="center">
+            <icon :name="recording ? 'square' : 'circle-dot'" size="12" :color="recording ? '#FCA5A5' : '#F87171'" />
+            <text font-size="12" :color="recording ? '#FCA5A5' : '#E5E7EB'">
+              {{ recording ? '停止录制' : '录制' }}
+            </text>
+          </row>
+        </button>
+        <button v-if="recordedEvents > 0" @click="exportRecording"
+                background="#262830" color="#E5E7EB" height="28" padding="4 12" radius="4">
+          导出 ({{ recordedEvents }})
+        </button>
+      </row>
     </row>
 
     <!-- 标签页 -->
@@ -238,49 +250,160 @@
       </scroll>
     </row>
 
-    <!-- 其他标签页占位 -->
-    <column v-if="activeTab === 'permissions'" grow="1" padding="16" gap="12">
-      <text font-size="14" font-weight="600">权限</text>
-      <list :count="pluginPermCount">
-        <item>
-          <row gap="12" align="center" padding="8 0">
-            <icon :name="pluginPermIcon(i)" size="16" />
-            <text grow="1" font-size="12">{{ pluginPermName(i) }}</text>
-            <badge :variant="pluginPermStatus(i) === 'granted' ? 'success' : 'danger'"
-                   :label="pluginPermStatus(i) === 'granted' ? '已授权' : '已拒绝'" />
-            <button v-if="pluginPermStatus(i) === 'granted'" variant="ghost" 
-                    @click="revokePermission(i)">
-              撤销
-            </button>
-          </row>
-        </item>
-      </list>
-    </column>
-
-    <column v-if="activeTab === 'resources'" grow="1" padding="16" gap="12">
-      <text font-size="14" font-weight="600">资源</text>
-      <text font-size="12" :color="theme.textMuted">插件使用的文件、网络等资源</text>
-    </column>
-
-    <column v-if="activeTab === 'database'" grow="1" padding="16" gap="12">
-      <text font-size="14" font-weight="600">数据库</text>
-      <text font-size="12" :color="theme.textMuted">插件的私有数据库</text>
-    </column>
-
-    <column v-if="activeTab === 'logs'" grow="1" padding="16" gap="12">
-      <text font-size="14" font-weight="600">日志</text>
+    <!-- 权限页 -->
+    <column v-if="activeTab === 'permissions'" grow="1" padding="16" gap="12" background="#16171B">
+      <text font-size="14" font-weight="600" color="#F3F4F6">权限管理</text>
+      <text font-size="11" color="#9CA3AF">声明未使用/使用未声明会标红</text>
       <scroll grow="1">
-        <list :count="logCount">
-          <item>
-            <row gap="8" padding="2 0">
-              <text font-size="10" font-family="monospace" :color="theme.textMuted" width="80">
-                {{ logTime(i) }}
-              </text>
-              <badge :variant="logLevelVariant(i)" :label="logLevel(i)" />
-              <text font-size="11" font-family="monospace" grow="1">{{ logMessage(i) }}</text>
-            </row>
-          </item>
-        </list>
+        <column gap="8">
+          <list :count="pluginPermCount">
+            <item>
+              <row gap="12" align="center" padding="12" radius="8" background="#1C1D22">
+                <icon name="shield" size="16" color="#8AB4FF" />
+                <text grow="1" font-size="12" color="#E5E7EB">{{ permNames[i] }}</text>
+                <box v-if="permStatus[i] === 'granted'" padding="4 8" radius="4" background="#1F3A2B">
+                  <text font-size="11" color="#6EE7B7">已授权</text>
+                </box>
+                <box v-else padding="4 8" radius="4" background="#3A2326">
+                  <text font-size="11" color="#FCA5A5">已拒绝</text>
+                </box>
+                <button v-if="permGranted[i]" @click="revokePerm(permNames[i])"
+                        background="#262830" color="#E5E7EB" height="28" padding="4 12" radius="4">
+                  撤销
+                </button>
+              </row>
+            </item>
+          </list>
+        </column>
+      </scroll>
+    </column>
+
+    <!-- 资源页 -->
+    <column v-if="activeTab === 'resources'" grow="1" padding="16" gap="16" background="#16171B">
+      <text font-size="14" font-weight="600" color="#F3F4F6">资源使用</text>
+      
+      <!-- 内存统计 -->
+      <column padding="14" radius="8" background="#1C1D22" gap="12">
+        <text font-size="13" font-weight="600" color="#F3F4F6">内存</text>
+        <row gap="24">
+          <column gap="4">
+            <text font-size="11" color="#9CA3AF">当前使用</text>
+            <text font-size="16" font-weight="600" color="#FCD34D">{{ memUsed }} MB</text>
+          </column>
+          <column gap="4">
+            <text font-size="11" color="#9CA3AF">峰值</text>
+            <text font-size="16" font-weight="600" color="#FCD34D">{{ memPeak }} MB</text>
+          </column>
+          <column gap="4">
+            <text font-size="11" color="#9CA3AF">上限</text>
+            <text font-size="16" font-weight="600" color="#E5E7EB">{{ memTotal }} MB</text>
+          </column>
+        </row>
+      </column>
+      
+      <!-- 调用统计 -->
+      <column padding="14" radius="8" background="#1C1D22" gap="12">
+        <text font-size="13" font-weight="600" color="#F3F4F6">调用统计</text>
+        <row gap="24">
+          <column gap="4">
+            <text font-size="11" color="#9CA3AF">总调用次数</text>
+            <text font-size="16" font-weight="600" color="#8AB4FF">{{ callCount }}</text>
+          </column>
+          <column gap="4">
+            <text font-size="11" color="#9CA3AF">最长耗时</text>
+            <text font-size="16" font-weight="600" color="#FCD34D">{{ maxLatency }} ms</text>
+          </column>
+          <column gap="4">
+            <text font-size="11" color="#9CA3AF">P95 耗时</text>
+            <text font-size="16" font-weight="600" color="#FCD34D">{{ p95Latency }} ms</text>
+          </column>
+        </row>
+      </column>
+    </column>
+
+    <!-- 数据库页 -->
+    <column v-if="activeTab === 'database'" grow="1" padding="16" gap="12" background="#16171B">
+      <text font-size="14" font-weight="600" color="#F3F4F6">数据库（只读）</text>
+      
+      <!-- 表列表 -->
+      <column padding="14" radius="8" background="#1C1D22" gap="12">
+        <text font-size="13" font-weight="600" color="#F3F4F6">表列表</text>
+        <row gap="8" wrap="wrap">
+          <button v-for="table in dbTables" background="#262830" color="#E5E7EB"
+                  height="28" padding="4 12" radius="4">
+            {{ table }}
+          </button>
+        </row>
+      </column>
+      
+      <!-- SQL 查询 -->
+      <column padding="14" radius="8" background="#1C1D22" gap="12">
+        <text font-size="13" font-weight="600" color="#F3F4F6">SQL 查询（只读）</text>
+        <text-input v-model="dbQuery" @input="setDBQuery" grow="1" height="60"
+                    background="#262830" color="#E5E7EB" placeholder="SELECT * FROM ..."
+                    font-family="monospace" font-size="12" />
+        <button @click="executeDBQuery" background="#3B82F6" color="#FFFFFF"
+                height="30" padding="4 16" radius="4">
+          执行查询
+        </button>
+      </column>
+      
+      <!-- 查询结果 -->
+      <column v-if="dbResult" padding="14" radius="8" background="#1C1D22" gap="12">
+        <text font-size="13" font-weight="600" color="#F3F4F6">查询结果</text>
+        <scroll height="200">
+          <text font-size="11" font-family="monospace" color="#E5E7EB">{{ dbResult }}</text>
+        </scroll>
+      </column>
+    </column>
+
+    <!-- 日志页 -->
+    <column v-if="activeTab === 'logs'" grow="1" padding="16" gap="12" background="#16171B">
+      <row gap="12" align="center">
+        <text font-size="14" font-weight="600" color="#F3F4F6" grow="1">日志</text>
+        <row gap="8">
+          <button @click="setLogFilter('all')" :background="logFilter === 'all' ? '#26324D' : '#262830'"
+                  color="#E5E7EB" height="28" padding="4 12" radius="4">
+            全部
+          </button>
+          <button @click="setLogFilter('info')" :background="logFilter === 'info' ? '#26324D' : '#262830'"
+                  color="#E5E7EB" height="28" padding="4 12" radius="4">
+            Info
+          </button>
+          <button @click="setLogFilter('warn')" :background="logFilter === 'warn' ? '#3A3320' : '#262830'"
+                  color="#FCD34D" height="28" padding="4 12" radius="4">
+            Warn
+          </button>
+          <button @click="setLogFilter('error')" :background="logFilter === 'error' ? '#3A2326' : '#262830'"
+                  color="#FCA5A5" height="28" padding="4 12" radius="4">
+            Error
+          </button>
+        </row>
+      </row>
+      <scroll grow="1">
+        <column gap="4">
+          <list :count="logCount">
+            <item>
+              <row gap="8" padding="8" radius="4" background="#1C1D22">
+                <text font-size="10" font-family="monospace" color="#9CA3AF" width="80">
+                  {{ logTimes[i] }}
+                </text>
+                <box v-if="logLevels[i] === 'error'" padding="2 6" radius="3" background="#3A2326">
+                  <text font-size="10" color="#FCA5A5">ERROR</text>
+                </box>
+                <box v-else-if="logLevels[i] === 'warn'" padding="2 6" radius="3" background="#3A3320">
+                  <text font-size="10" color="#FCD34D">WARN</text>
+                </box>
+                <box v-else padding="2 6" radius="3" background="#26324D">
+                  <text font-size="10" color="#8AB4FF">INFO</text>
+                </box>
+                <text font-size="11" font-family="monospace" color="#E5E7EB" grow="1">
+                  {{ logMessages[i] }}
+                </text>
+              </row>
+            </item>
+          </list>
+        </column>
       </scroll>
     </column>
   </column>
