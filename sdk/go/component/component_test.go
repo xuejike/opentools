@@ -1,6 +1,7 @@
 package component
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -116,9 +117,9 @@ func TestParentChild(t *testing.T) {
 func TestEvents(t *testing.T) {
 	vm := NewComponentViewModel("c1", "button")
 
-	received := false
+	var received atomic.Bool
 	vm.On("click", func(data interface{}) {
-		received = true
+		received.Store(true)
 		if data != "test" {
 			t.Errorf("expected data='test', got %v", data)
 		}
@@ -127,7 +128,7 @@ func TestEvents(t *testing.T) {
 	vm.Emit("click", "test")
 	time.Sleep(50 * time.Millisecond)
 
-	if !received {
+	if !received.Load() {
 		t.Error("event not received")
 	}
 }
