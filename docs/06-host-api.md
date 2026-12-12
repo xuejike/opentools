@@ -47,10 +47,31 @@
 
 ## ot.timer
 
-| 方法 | 同步 | 说明 |
-|---|---|---|
-| `after(name, ms)` / `every(name, ms)` | 同步 | 到期投递 `{kind:"timer", name}`；最小间隔 1000 ms；仅后台插件可用 `every` |
-| `cancel(name)` | 同步 | 取消 |
+定时任务 API。插件可注册一次性或周期性任务，到期后宿主以事件通知归属插件执行。
+任务持久化在宿主级 SQLite，重启应用后任务仍在。
+
+| 方法 | 同步 | 权限 | 说明 |
+|---|---|---|---|
+| `timer.register` | 同步 | `timer` | 注册任务：`{name, kind, delayMs/at/intervalMs, payload?, misfire?, notify?}` → `{id, name, nextRunAt}` |
+| `timer.cancel` | 同步 | `timer` | 取消任务：`{name}` 或 `{id}` |
+| `timer.list` | 同步 | `timer` | 列出自己的任务 |
+
+**任务类型**：
+- `kind: "once"`：一次性任务，需指定 `delayMs`（相对延时）或 `at`（绝对时间，Unix 毫秒）
+- `kind: "every"`：周期任务，需指定 `intervalMs`（最小 1000 ms）
+
+**到期通知**：
+- 定向投递 `ot_on_event`：`{kind:"timer", name, args:{taskId, payload, scheduledAt, firedAt, misfired}}`
+- 总线事件 `system.timer.fired`：仅摘要，供 UI/调试
+- 可选 `notify` 字段：触发时发布插件事件，实现跨插件通知
+
+**misfire 策略**（错过触发的补偿）：
+- `skip`（默认）：跳过，重新计算下次触发
+- `fireOnce`：立即补发一次
+
+**配额**：每插件 ≤50 任务，payload ≤4 KB。
+
+**管理界面**：内置插件 `com.opentools.scheduler`（定时任务中心）提供任务列表、启停、删除、立即触发、执行历史查看。
 
 ## ot.text
 

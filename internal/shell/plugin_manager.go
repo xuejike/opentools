@@ -111,24 +111,16 @@ func (m *pluginManager) GetPlugin(pluginID string) (*pluginmanager.PluginInfo, b
 }
 
 // 包级变量：插件图标映射（避免每次调用 getIconInfo 都重建 map）
+// 注：clipboard/jsontool/calcpad 已移至市场，不再内置
 var (
 	pluginIconMap = map[string]string{
-		"com.opentools.settings":  "settings",
-		"com.opentools.clipboard": "clipboard",
-		"com.opentools.jsontool":  "braces",
-		"com.opentools.calcpad":   "calculator",
+		"com.opentools.settings": "settings",
 	}
 	pluginColorMap = map[string]string{
-		"com.opentools.settings":  "#3B6CF6",
-		"com.opentools.clipboard": "#D97706",
-		"com.opentools.jsontool":  "#059669",
-		"com.opentools.calcpad":   "#7C3AED",
+		"com.opentools.settings": "#3B6CF6",
 	}
 	pluginBgMap = map[string]string{
-		"com.opentools.settings":  "#EFF6FF",
-		"com.opentools.clipboard": "#FEF3C7",
-		"com.opentools.jsontool":  "#ECFDF5",
-		"com.opentools.calcpad":   "#F5F3FF",
+		"com.opentools.settings": "#EFF6FF",
 	}
 )
 

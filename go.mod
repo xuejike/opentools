@@ -39,7 +39,7 @@ replace github.com/xuejike/mygo-dsl => ../mygo-dsl
 
 replace github.com/xuejike/opentools/plugins/settings => ./plugins/settings
 
-replace github.com/xuejike/opentools/plugins/calcpad => ./plugins/calcpad
+replace github.com/xuejike/opentools/plugins/calcpad => ./plugins-market/calcpad
 
 replace github.com/xuejike/opentools/plugins/dev/devconsole => ./plugins/dev/devconsole
 
@@ -47,9 +47,9 @@ replace github.com/xuejike/opentools/plugins/devhost => ./plugins/devhost
 
 replace github.com/xuejike/opentools/plugins/installer => ./plugins/installer
 
-replace github.com/xuejike/opentools/plugins/jsontool => ./plugins/jsontool
+replace github.com/xuejike/opentools/plugins/jsontool => ./plugins-market/jsontool
 
-replace github.com/xuejike/opentools/plugins/marketplace => ./plugins/marketplace
+replace github.com/xuejike/opentools/plugins/marketplace => ./plugins-market/marketplace
 
 replace github.com/xuejike/opentools/plugins/ottest => ./plugins/ottest
 
@@ -57,4 +57,4 @@ replace github.com/xuejike/opentools/plugins/pluginui => ./plugins/pluginui
 
 replace github.com/xuejike/opentools/plugins/uitest => ./plugins/uitest
 
-replace github.com/xuejike/opentools/plugins/scheduler => ./plugins/scheduler
+replace github.com/xuejike/opentools/plugins/scheduler => ./plugins-market/scheduler

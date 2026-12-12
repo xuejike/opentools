@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -161,7 +162,7 @@ func (l *Loader) LockPermissions(pluginID string, perms ...string) {
 //   - requires 声明自动转换为 plugin.func:<fullName> 权限。
 func (l *Loader) Add(pkg Package) error {
 	id := pkg.ID()
-	if err := permission.ValidateForOrigin(pkg.Origin, pkg.Manifest.Permissions); err != nil {
+	if err := permission.ValidateForOrigin(pkg.Origin, pkg.Manifest.Permissions, pkg.OfficialSigned); err != nil {
 		return fmt.Errorf("插件 %s: %w", id, err)
 	}
 
@@ -203,6 +204,18 @@ func (l *Loader) Add(pkg Package) error {
 		if _, err := l.perms.RegisterBuiltin(id, allPerms, locked...); err != nil {
 			return fmt.Errorf("插件 %s: 登记权限失败: %w", id, err)
 		}
+	} else if pkg.Origin == permission.OriginInstalled && pkg.OfficialSigned {
+		// 官方签名的已安装插件：与内置同等待遇
+		// 特权权限自动授予并锁定
+		locked := append([]string(nil), l.lockedPerms[id]...)
+		for _, p := range allPerms {
+			if permission.IsPrivileged(p) {
+				locked = append(locked, p)
+			}
+		}
+		if _, err := l.perms.RegisterBuiltin(id, allPerms, locked...); err != nil {
+			return fmt.Errorf("插件 %s: 登记权限失败: %w", id, err)
+		}
 	} else {
 		parsed, err := permission.ParsePermissions(allPerms)
 		if err != nil {
@@ -229,6 +242,55 @@ func (l *Loader) AddSource(src Source) (added int, errs []error) {
 		added++
 	}
 	return added, errs
+}
+
+// RefreshSource 重新扫描来源并增量更新：加载新插件、移除已不存在的插件。
+// 返回新增数、移除数与各插件的错误。
+func (l *Loader) RefreshSource(ctx context.Context, src Source) (added, removed int, errs []error) {
+	// 获取当前来源的全部插件
+	pkgs, listErrs := src.List()
+	errs = append(errs, listErrs...)
+
+	// 构建新插件 ID 集合
+	newIDs := make(map[string]bool)
+	for _, p := range pkgs {
+		newIDs[p.ID()] = true
+	}
+
+	// 找出需要移除的插件（已登记但不在新列表中）
+	l.mu.Lock()
+	var toRemove []string
+	for id, e := range l.entries {
+		if e.pkg.Origin == src.(*fsSource).origin && !newIDs[id] {
+			toRemove = append(toRemove, id)
+		}
+	}
+	l.mu.Unlock()
+
+	// 停止并移除
+	for _, id := range toRemove {
+		_ = l.Stop(ctx, id)
+		_ = l.host.UnloadInstance(ctx, id)
+		l.mu.Lock()
+		delete(l.entries, id)
+		l.mu.Unlock()
+		removed++
+	}
+
+	// 加载新插件
+	for _, p := range pkgs {
+		if err := l.Add(p); err != nil {
+			// 已存在则跳过
+			if strings.Contains(err.Error(), "已登记") {
+				continue
+			}
+			errs = append(errs, err)
+			continue
+		}
+		added++
+	}
+
+	return added, removed, errs
 }
 
 // Package 返回已登记的插件包。

@@ -1,0 +1,29 @@
+{
+  "id": "com.opentools.scheduler",
+  "name": "定时任务中心",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "main": "plugin.wasm",
+  "memoryMB": 32,
+  "features": [
+    {
+      "code": "scheduler",
+      "explain": "查看和管理所有插件的定时任务",
+      "cmds": [
+        { "type": "keyword", "match": "定时", "label": "定时任务" },
+        { "type": "keyword", "match": "任务", "label": "定时任务中心" },
+        { "type": "keyword", "match": "scheduler", "label": "定时任务" },
+        { "type": "keyword", "match": "timer", "label": "定时任务" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/scheduler.mgv"],
+        "view": "tasks",
+        "state": ["tasks", "history", "filter", "count", "selectedTask"],
+        "actions": ["toggle", "remove", "runNow", "showHistory", "setFilter"]
+      }
+    }
+  ],
+  "subscribes": ["system.timer.fired", "system.plugin.loaded", "system.plugin.unloaded"],
+  "permissions": ["host.timer.manage"]
+}

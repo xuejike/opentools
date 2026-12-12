@@ -54,12 +54,19 @@ type syncConfig struct {
 	LastSync   int64           `json:"lastSync"`
 	LastResult string          `json:"lastResult"`
 	Peers      []syncer.Peer   `json:"peers"`
+	// 定时同步配置
+	SyncInterval int  `json:"syncInterval"` // 同步间隔（分钟），0 表示禁用
+	AutoSync     bool `json:"autoSync"`     // 是否启用自动同步
 }
 
 func defaultSyncConfig() syncConfig {
 	return syncConfig{
-		Remote: remote.Config{Backend: "webdav", URL: "https://dav.jianguoyun.com/dav/"},
-		Host:   true, Flags: true, Plugins: map[string]bool{},
+		Remote:       remote.Config{Backend: "webdav", URL: "https://dav.jianguoyun.com/dav/"},
+		Host:         true,
+		Flags:        true,
+		Plugins:      map[string]bool{},
+		SyncInterval: 10, // 默认 10 分钟
+		AutoSync:     false,
 	}
 }
 
@@ -112,6 +119,8 @@ func init() {
 
 	app.OnEnterFn = func(e wasmrt.Enter) error {
 		loadAll()
+		// 注册定时同步任务（如果配置了自动同步）
+		registerSyncTimer()
 		switch {
 		case e.Code == "sync-settings":
 			nav("sync")
@@ -126,6 +135,18 @@ func init() {
 		}
 		return nil
 	}
+
+	// 处理定时任务事件
+	app.OnEventKind("timer", func(e wasmrt.Event) error {
+		if e.Name == "sync-pull" {
+			// 定时同步触发
+			wasmrt.Log(1, "定时同步触发")
+			if err := runSync(); err != nil {
+				wasmrt.Log(3, "定时同步失败: "+err.Error())
+			}
+		}
+		return nil
+	})
 
 	app.Action("nav", func(a []json.RawMessage) error {
 		nav(str(a, 0))
@@ -431,6 +452,8 @@ func renderSync() {
 	app.Set("deviceName", cfg.DeviceName)
 	app.Set("syncHost", cfg.Host)
 	app.Set("syncFlags", cfg.Flags)
+	app.Set("autoSync", cfg.AutoSync)
+	app.Set("syncInterval", cfg.SyncInterval)
 
 	rows := []any{}
 	for _, s := range scopes {
@@ -576,6 +599,34 @@ func registerSync() {
 		_ = json.Unmarshal(v, &cfg.Flags)
 		return saveSyncConfig()
 	})
+	app.OnChange("autoSync", func(v json.RawMessage) error {
+		_ = json.Unmarshal(v, &cfg.AutoSync)
+		if err := saveSyncConfig(); err != nil {
+			return err
+		}
+		// 重新注册定时任务
+		registerSyncTimer()
+		return nil
+	})
+	app.OnChange("syncInterval", func(v json.RawMessage) error {
+		var interval int
+		if err := json.Unmarshal(v, &interval); err != nil {
+			return nil
+		}
+		if interval < 1 {
+			interval = 1
+		}
+		if interval > 1440 { // 最大 24 小时
+			interval = 1440
+		}
+		cfg.SyncInterval = interval
+		if err := saveSyncConfig(); err != nil {
+			return err
+		}
+		// 重新注册定时任务
+		registerSyncTimer()
+		return nil
+	})
 
 	app.Action("resetSync", func([]json.RawMessage) error {
 		cfg.Configured = false
@@ -671,4 +722,26 @@ func finishSync(msg string) error {
 	app.Set("isSyncing", false)
 	renderSync()
 	return nil
+}
+
+// registerSyncTimer 注册或更新定时同步任务。
+// 如果配置了自动同步且间隔 > 0，注册 every 任务；否则取消已有任务。
+func registerSyncTimer() {
+	if !wasmrt.HasTimer() {
+		wasmrt.Log(2, "宿主不支持定时任务 API，无法自动同步")
+		return
+	}
+
+	if cfg.Configured && cfg.AutoSync && cfg.SyncInterval > 0 {
+		// 注册定时同步任务（幂等：同名覆盖）
+		interval := time.Duration(cfg.SyncInterval) * time.Minute
+		if err := wasmrt.TimerEvery("sync-pull", interval, nil); err != nil {
+			wasmrt.Log(3, "注册定时同步任务失败: "+err.Error())
+		} else {
+			wasmrt.Log(1, fmt.Sprintf("已注册定时同步任务，间隔 %d 分钟", cfg.SyncInterval))
+		}
+	} else {
+		// 取消定时同步任务
+		_ = wasmrt.TimerCancel("sync-pull")
+	}
 }

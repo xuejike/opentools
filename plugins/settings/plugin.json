@@ -26,7 +26,8 @@
           "syncStep", "backend", "backendName", "serverURL", "username", "password",
           "endpoint", "region", "bucket", "accessKey", "secretKey", "folder", "passphrase", "deviceName",
           "testResult", "testOK", "isSyncing", "syncStatus", "syncSummary", "lastSync",
-          "syncHost", "syncFlags", "syncPlugins", "peers"
+          "syncHost", "syncFlags", "syncPlugins", "peers",
+          "autoSync", "syncInterval"
         ],
         "actions": [
           "nav", "setTheme", "saveShortcut",
@@ -45,6 +46,6 @@
       "ui": { "mode": "dsl", "templates": ["templates/settings.mgv"], "view": "settings" }
     }
   ],
-  "permissions": ["db", "host.settings", "host.plugins.manage", "host.data.access", "net:*"],
+  "permissions": ["db", "host.settings", "host.plugins.manage", "host.data.access", "net:*", "timer"],
   "logo": "icon-settings"
 }

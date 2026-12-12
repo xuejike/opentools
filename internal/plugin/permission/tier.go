@@ -47,8 +47,14 @@ func IsPrivileged(name string) bool {
 
 // ValidateForOrigin 检查清单声明的权限对该来源是否合法。
 // 非内置插件声明特权权限时直接拒绝，不进入授权对话框。
-func ValidateForOrigin(origin Origin, raw []string) error {
+// officialSigned 表示是否为官方签名（keyID 匹配官方公钥且验签通过），
+// 官方签名的已安装插件可声明特权权限（与内置同等待遇）。
+func ValidateForOrigin(origin Origin, raw []string, officialSigned bool) error {
 	if origin == OriginBuiltin {
+		return nil
+	}
+	// 官方签名的已安装插件可声明特权权限
+	if origin == OriginInstalled && officialSigned {
 		return nil
 	}
 	for _, r := range raw {

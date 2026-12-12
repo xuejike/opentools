@@ -1,0 +1,77 @@
+<!--
+  定时任务中心界面。
+  状态由 wasm 插件提交：tasks（任务列表）、history（执行历史）、filter（过滤）、count（条数）、selectedTask（选中的任务 ID）。
+  动作：toggle（启用/禁用）、remove（删除）、runNow（立即触发）、showHistory（查看历史）、setFilter（设置过滤）。
+-->
+<template name="tasks">
+  <column grow="1" padding="12" gap="8">
+    <!-- 标题栏 -->
+    <row gap="8" align="center">
+      <text font-size="16" font-weight="bold">定时任务中心</text>
+      <text font-size="12" :color="theme.textMuted">共 {{ count }} 个任务</text>
+    </row>
+
+    <!-- 过滤栏 -->
+    <row gap="8" align="center">
+      <text-input v-model="filter" placeholder="按插件 ID 过滤…" grow="1" />
+    </row>
+
+    <!-- 任务列表 -->
+    <scroll grow="1">
+      <column gap="6">
+        <text v-if="count == 0" font-size="13" :color="theme.textMuted">
+          {{ filter ? '没有匹配的任务' : '其他插件注册的定时任务会出现在这里' }}
+        </text>
+        <row v-for="(task, i) in tasks" :key="task.id" gap="8" padding="10 12" radius="8" align="center" :border="theme.border" background="#FFFFFF">
+          <column grow="1" gap="2">
+            <row gap="8" align="center">
+              <text font-size="13" font-weight="500">{{ task.name }}</text>
+              <text font-size="11" :color="theme.textMuted">{{ task.kind }}</text>
+              <text v-if="!task.enabled" font-size="11" color="#999">[已禁用]</text>
+            </row>
+            <text font-size="11" :color="theme.textMuted">{{ task.owner }}</text>
+            <row gap="12">
+              <text font-size="11" :color="theme.textMuted">下次: {{ task.nextRunAt }}</text>
+              <text font-size="11" :color="theme.textMuted">上次: {{ task.lastRunAt }}</text>
+              <text v-if="task.lastStatus" font-size="11" :color="task.lastStatus == 'ok' ? '#4CAF50' : '#F44336'">{{ task.lastStatus }}</text>
+            </row>
+          </column>
+          <button variant="ghost" @click="toggle(task.id)" :title="task.enabled ? '禁用' : '启用'">
+            <text>{{ task.enabled ? '⏸' : '▶' }}</text>
+          </button>
+          <button variant="ghost" @click="runNow(task.id)" title="立即触发">
+            <text>⚡</text>
+          </button>
+          <button variant="ghost" @click="showHistory(task.id)" title="查看历史">
+            <text>📋</text>
+          </button>
+          <button variant="ghost" @click="remove(task.id)" title="删除">
+            <text>✕</text>
+          </button>
+        </row>
+      </column>
+    </scroll>
+
+    <!-- 历史抽屉 -->
+    <column v-if="selectedTask" gap="6" padding="10" radius="8" :border="theme.border" background="#FAFAFA">
+      <row gap="8" align="center">
+        <text font-size="13" font-weight="500">执行历史</text>
+        <button variant="ghost" @click="setFilter('')">
+          <text>✕ 关闭</text>
+        </button>
+      </row>
+      <scroll height="200">
+        <column gap="4">
+          <row v-for="(run, i) in history" :key="i" gap="8" padding="6" radius="4" :border="theme.border">
+            <column grow="1" gap="2">
+              <text font-size="11">计划: {{ run.scheduledAt }}</text>
+              <text font-size="11">实际: {{ run.firedAt }}</text>
+            </column>
+            <text font-size="11" :color="run.status == 'delivered' ? '#4CAF50' : '#F44336'">{{ run.status }}</text>
+            <text v-if="run.detail" font-size="10" :color="theme.textMuted">{{ run.detail }}</text>
+          </row>
+        </column>
+      </scroll>
+    </column>
+  </column>
+</template>

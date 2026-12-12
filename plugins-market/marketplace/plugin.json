@@ -1,0 +1,44 @@
+{
+  "id": "com.opentools.marketplace",
+  "name": "插件市场",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minHostVersion": "1.0.0",
+  "main": "plugin.wasm",
+  "memoryMB": 128,
+  "timeoutSec": 120,
+  "features": [
+    {
+      "code": "marketplace",
+      "explain": "打开插件市场",
+      "cmds": [
+        { "type": "keyword", "match": "插件市场", "label": "插件市场" },
+        { "type": "keyword", "match": "市场", "label": "插件市场" },
+        { "type": "keyword", "match": "marketplace", "label": "插件市场" },
+        { "type": "keyword", "match": "market", "label": "插件市场" }
+      ],
+      "ui": {
+        "mode": "dsl",
+        "templates": ["templates/marketplace.mgv"],
+        "view": "marketplace",
+        "state": [
+          "view", "category", "searchQuery", "searchResults",
+          "plugins", "featured", "recentUpdates",
+          "installed", "installedCount", "updatableCount",
+          "detail", "detailPlugin", "detailTab",
+          "loading", "error", "offline",
+          "mirror", "silentUpdate"
+        ],
+        "actions": [
+          "switchView", "switchCategory", "search", "clearSearch",
+          "showDetail", "backToList", "switchTab",
+          "install", "update", "updateAll", "rollback", "uninstall",
+          "openHomepage", "reportPlugin",
+          "refreshIndex", "setMirror", "toggleSilentUpdate"
+        ]
+      }
+    }
+  ],
+  "permissions": ["db", "net:*", "timer", "system.open", "host.settings", "host.plugins.manage"],
+  "logo": "icon-marketplace"
+}

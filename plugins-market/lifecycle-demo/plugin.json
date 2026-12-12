@@ -33,8 +33,8 @@
           "incrementCounter", "decrementCounter", "resetCounter",
           "addTodo", "toggleTodo", "deleteTodo", "clearTodos",
           "search", "clearSearch",
-          "callFunc", "listFuncs",
-          "readClipboard", "writeClipboard",
+          "callFunc", "listFuncs", "selectFunc",
+          "readClipboard", "writeClipboard", "selectClipboardItem",
           "saveSettings", "resetSettings",
           "clearLifecycleLog"
         ]

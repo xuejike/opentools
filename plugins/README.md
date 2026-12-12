@@ -10,11 +10,10 @@
 
 | 插件 | ID | 说明 | 权限 |
 |---|---|---|---|
-| clipboard | `com.opentools.clipboard` | 剪贴板历史，数据存插件私有 KV | `db`、`clipboard.read/write/watch` |
 | settings | `com.opentools.settings` | 设置界面、插件管理、端到端加密同步（见下） | `db`、`host.settings`、`host.plugins.manage`、`host.data.access`、`net:*`、`timer` |
-| jsontool | `com.opentools.jsontool` | JSON 格式化/压缩/校验/修复/树视图 | `clipboard.write` |
-| calcpad | `com.opentools.calcpad` | 逐行计算稿纸，十进制精确运算 | `db`、`clipboard.write` |
-| scheduler | `com.opentools.scheduler` | 定时任务中心，管理所有插件的定时任务 | `host.timer.manage` |
+
+> **注**：clipboard、jsontool、calcpad、scheduler、lifecycle-demo 已移至插件市场，不再内置。
+> 用户可通过「插件市场」安装这些插件。
 
 目录约定：
 
@@ -59,7 +58,11 @@ go build ./cmd/opentools          # 主程序用 go:embed 内嵌上面的产物
 "sync": { "kv": ["sheets"], "tables": ["todos"] }
 ```
 
-表结构属于插件自身，同步只替换行（整表替换，事务内完成），不建表；KV 可用 `"*"` 表示全部键。目前声明了同步的内置插件：计算稿纸（默认同步）、剪贴板历史（内容敏感，默认不同步）。
+表结构属于插件自身，同步只替换行（整表替换，事务内完成），不建表；KV 可用 `"*"` 表示全部键。插件在自己的 `plugin.json` 中声明同步范围，例如：
+
+```json
+"sync": { "kv": ["sheets"], "tables": ["todos"] }
+```
 
 设置插件的权限：`db`、`host.settings`、`host.plugins.manage`、`host.data.access`（三个特权权限锁定，不可撤销）以及 `net:*`（同步服务器地址由用户填写，因此不能预先限定域名）。
 
@@ -73,7 +76,6 @@ go build ./cmd/opentools          # 主程序用 go:embed 内嵌上面的产物
 |---|---|---|
 | installer | 宿主 UI | 安装确认与授权对话框。按 [07](../docs/07-security.md)，授权界面必须由宿主绘制，不能由插件提供。 |
 | devhost | 开发者模式宿主 | 运行在宿主进程内，驱动 wasm 实例，本身不是被加载的插件。 |
-| marketplace | 市场客户端 | 同时被 `otp` 命令行使用；其界面部分后续可改为 wasm + `net:<host>` 权限。 |
 | pluginui | 旧版插件界面辅助 | 功能已由 `internal/remoteui`（Resolver + 状态补丁）取代，保留仅为兼容，新代码不要使用。 |
 | ottest | 插件测试框架 | 给插件作者用的宿主模拟。 |
 | uitest | 界面验证工具 | `cmd/uitest` 的实现。 |
@@ -91,7 +93,7 @@ go build ./cmd/opentools          # 主程序用 go:embed 内嵌上面的产物
 权限在 `plugin.json` 的 `permissions` 声明，命名统一为点号形式（`clipboard.read`；旧的 `clipboard:read` 加载时自动规范化）。
 
 - **普通权限**：`db`、`clipboard.read/write/watch`、`net:<host>`、`fs:<scope>`……任何插件可声明，安装时由用户确认，可随时撤销。
-- **特权权限**：`host.*` 前缀（如 `host.plugins.manage`），暴露宿主管理能力。只有内置插件能获得；第三方清单声明会在登记时被拒绝。内置插件的特权权限在首次加载时自动授予，必需的权限标记为锁定，用户不能撤销。
+- **特权权限**：`host.*` 前缀（如 `host.plugins.manage`），暴露宿主管理能力。只有内置插件或经官方公钥验签通过的已安装插件能获得；第三方清单声明会在登记时被拒绝。内置/官方签名插件的特权权限在首次加载时自动授予，必需的权限标记为锁定，用户不能撤销。
 
 向插件暴露更多宿主能力：在 `internal/plugin/host/` 下新增 `MethodSpec{Name, Perm, Handler}` 并注册到分发器，
 在需要它的内置插件的 `plugin.json` 里声明对应权限。不需要改 ABI，插件用 `wasmrt.Has("方法名")` 探测，旧宿主返回 `unsupported`。

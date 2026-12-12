@@ -61,8 +61,8 @@ type fakeManager struct {
 
 func (f fakeManager) ListPlugins() []pluginmanager.PluginInfo {
 	return []pluginmanager.PluginInfo{
-		{ID: "com.opentools.calcpad", Name: "计算稿纸", Version: "1.0.0", Enabled: f.settings.m["plugin:com.opentools.calcpad:enabled"] != "false"},
 		{ID: settingsID, Name: "设置", Version: "2.0.0", Enabled: true, Builtin: true},
+		{ID: "com.example.mock", Name: "模拟插件", Version: "1.0.0", Enabled: true},
 	}
 }
 func (f fakeManager) GetPermissions(id string) []pluginmanager.Permission {
@@ -158,8 +158,9 @@ func TestSettingsPluginGeneralAndPlugins(t *testing.T) {
 	}
 }
 
-// 两台设备经真实 WebDAV 服务端同步：宿主设置 + 另一个插件（计算稿纸）的数据。
-// 设置插件全程在 wasm 里：HTTP 经宿主 net.fetch，读写计算稿纸数据经 host.data.*。
+// 两台设备经真实 WebDAV 服务端同步：宿主设置数据。
+// 设置插件全程在 wasm 里：HTTP 经宿主 net.fetch。
+// 注：calcpad 已移至市场，不再测试跨插件同步（需要额外安装）
 func TestSettingsPluginSyncBetweenDevices(t *testing.T) {
 	dav := &xwebdav.Handler{FileSystem: xwebdav.NewMemFS(), LockSystem: xwebdav.NewMemLS()}
 	var seen []string
@@ -194,12 +195,10 @@ func TestSettingsPluginSyncBetweenDevices(t *testing.T) {
 		d.action(t, "finishSetup") // 完成后立即同步一次
 	}
 
-	// 设备 A：改主题，并在计算稿纸里写内容
+	// 设备 A：改主题
 	a := newSettingsDevice(t, "dev-a")
 	a.settings.m["theme"] = "深色"
 	a.settings.m["autoStart"] = "true"
-	a.rt.Loader.Enter(ctx, "com.opentools.calcpad", "calc-pad", "keyword", nil)
-	send(t, a.rt, "com.opentools.calcpad", host.OnEventPayload{Kind: "change", Name: "text", Value: "单价 = 86\n单价 * 2"})
 	configure(a, "correct horse battery")
 	if st := a.state(); !strings.HasPrefix(st["syncStatus"].(string), "已同步") {
 		t.Fatalf("A 同步失败: %v", st["syncStatus"])
@@ -210,7 +209,7 @@ func TestSettingsPluginSyncBetweenDevices(t *testing.T) {
 	t.Logf("WebDAV 请求: %v", seen)
 	mu.Unlock()
 
-	// 设备 B：首次加入，应拿到 A 的主题与稿纸，autoStart 不同步
+	// 设备 B：首次加入，应拿到 A 的主题，autoStart 不同步
 	b := newSettingsDevice(t, "dev-b")
 	b.settings.m["theme"] = "浅色" // 新设备的默认值不能覆盖 A 的真实数据
 	configure(b, "correct horse battery")
@@ -222,10 +221,6 @@ func TestSettingsPluginSyncBetweenDevices(t *testing.T) {
 	}
 	if _, ok := b.settings.m["autoStart"]; ok {
 		t.Error("autoStart 与设备相关，不应同步")
-	}
-	b.rt.Loader.Enter(ctx, "com.opentools.calcpad", "calc-pad", "keyword", nil)
-	if got := state(b.rt, "com.opentools.calcpad")["text"]; got != "单价 = 86\n单价 * 2" {
-		t.Errorf("B 的计算稿纸应收到 A 的内容: %q", got)
 	}
 	if peers := b.state()["peers"].([]any); len(peers) != 1 {
 		t.Errorf("B 应看到 1 台其他设备: %v", peers)
@@ -252,7 +247,7 @@ func TestSettingsPluginSyncBetweenDevices(t *testing.T) {
 	}
 }
 
-// 设置插件的特权权限被锁定，不能撤销；授权决定持久化到 permissions.json。
+// 设置插件的特权权限被锁定，不能撤销；普通权限可以撤销并持久化到 permissions.json。
 func TestSettingsPrivilegedPermissionsLockedAndPersisted(t *testing.T) {
 	dir := t.TempDir()
 	mk := func() *Runtime {
@@ -266,19 +261,23 @@ func TestSettingsPrivilegedPermissionsLockedAndPersisted(t *testing.T) {
 		return rt
 	}
 	rt := mk()
+	// 特权权限（host.settings）应被锁定，不能撤销
 	if err := rt.Loader.Revoke(settingsID, "host.settings"); err == nil {
 		t.Error("特权权限应锁定")
 	}
-	if err := rt.Loader.Revoke("com.opentools.jsontool", "clipboard.write"); err != nil {
+	// 普通权限（db）可以撤销
+	if err := rt.Loader.Revoke(settingsID, "db"); err != nil {
 		t.Fatal(err)
 	}
 	rt.Close(context.Background())
 
 	rt2 := mk()
 	defer rt2.Close(context.Background())
-	if rt2.Loader.Granted("com.opentools.jsontool", "clipboard.write") {
+	// 撤销决定重启后应保持
+	if rt2.Loader.Granted(settingsID, "db") {
 		t.Error("撤销决定重启后应保持")
 	}
+	// 设置插件的特权权限应授予
 	if !rt2.Loader.Granted(settingsID, "host.data.access") {
 		t.Error("设置插件的特权权限应授予")
 	}

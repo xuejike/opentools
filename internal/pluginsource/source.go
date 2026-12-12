@@ -24,6 +24,14 @@ type Package struct {
 	Wasm func() ([]byte, error)
 	// Files 是插件包根目录（含 templates/、assets/），用于加载 .mgv 模板。
 	Files fs.FS
+
+	// SignatureVerified 表示签名已验证（由宿主安装管线/加载校验写入）。
+	SignatureVerified bool
+	// KeyID 是签名密钥 ID（由宿主安装管线/加载校验写入）。
+	KeyID string
+	// OfficialSigned 表示是否为官方签名（keyID 匹配官方公钥且验签通过）。
+	// 仅由宿主写入，插件不可自报。
+	OfficialSigned bool
 }
 
 // ID 返回插件 ID。
@@ -98,7 +106,7 @@ func loadPackage(root fs.FS, origin permission.Origin) (Package, error) {
 		}
 		return Package{}, fmt.Errorf("清单解析失败")
 	}
-	if err := permission.ValidateForOrigin(origin, m.Permissions); err != nil {
+	if err := permission.ValidateForOrigin(origin, m.Permissions, false); err != nil {
 		return Package{}, err
 	}
 
