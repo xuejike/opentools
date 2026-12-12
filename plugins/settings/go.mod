@@ -24,3 +24,5 @@ require (
 )
 
 replace github.com/xuejike/opentools => ../..
+
+replace github.com/xuejike/opentools/plugins/marketplace => ../../plugins-market/marketplace
