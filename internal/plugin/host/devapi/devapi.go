@@ -118,13 +118,17 @@ type DevChannel struct {
 
 	// 故障注入开关（每个 dev 插件）
 	faults map[string]map[string]bool // pluginID -> faultID -> enabled
+
+	// 录制器（每个 dev 插件一个）
+	recorders map[string]*Recorder
 }
 
 // NewDevChannel 创建开发者通道。
 func NewDevChannel() *DevChannel {
 	return &DevChannel{
-		buffers: make(map[string]*RingBuffer),
-		faults:  make(map[string]map[string]bool),
+		buffers:   make(map[string]*RingBuffer),
+		faults:    make(map[string]map[string]bool),
+		recorders: make(map[string]*Recorder),
 	}
 }
 
@@ -213,6 +217,15 @@ func (c *DevChannel) RecordCall(pluginID, method string, args []byte, result int
 		},
 	}
 	buf.Push(event)
+
+	// 如果正在录制，同时记录步骤
+	if c.IsRecording(pluginID) {
+		c.RecordStep(pluginID, "call", pluginID, map[string]interface{}{
+			"method":   method,
+			"args":     string(args),
+			"duration": duration.Milliseconds(),
+		})
+	}
 }
 
 // RecordEvent 记录事件。
@@ -375,3 +388,156 @@ type DBQueryResponse struct {
 	Columns []string        `json:"columns"`
 	Rows    [][]interface{} `json:"rows"`
 }
+
+// Recorder 会话录制器。
+type Recorder struct {
+	mu sync.RWMutex
+
+	// 是否正在录制
+	recording bool
+
+	// 起始时间
+	startTime time.Time
+
+	// 步骤
+	steps []*RecordStep
+
+	// 场景名称
+	name string
+}
+
+// RecordStep 录制步骤。
+type RecordStep struct {
+	// 步骤类型
+	Type string `json:"type"`
+
+	// 时间戳（相对起始时间）
+	Offset int64 `json:"offset"` // 毫秒
+
+	// 目标（插件 ID 或组件 ID）
+	Target string `json:"target"`
+
+	// 动作数据
+	Action interface{} `json:"action"`
+
+	// 期望状态（用于回放验证）
+	ExpectedState map[string]interface{} `json:"expectedState,omitempty"`
+}
+
+// Scenario 场景。
+type Scenario struct {
+	// 场景名称
+	Name string `json:"name"`
+
+	// 描述
+	Description string `json:"description,omitempty"`
+
+	// 创建时间
+	CreatedAt time.Time `json:"createdAt"`
+
+	// 步骤
+	Steps []*RecordStep `json:"steps"`
+
+	// 元数据
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// StartRecording 开始录制。
+func (c *DevChannel) StartRecording(pluginID, name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if !c.enabled {
+		return ErrDevDisabled
+	}
+
+	recorder, exists := c.recorders[pluginID]
+	if !exists {
+		recorder = &Recorder{
+			steps: make([]*RecordStep, 0),
+		}
+		c.recorders[pluginID] = recorder
+	}
+
+	if recorder.recording {
+		return errors.New("already recording")
+	}
+
+	recorder.recording = true
+	recorder.startTime = time.Now()
+	recorder.steps = make([]*RecordStep, 0)
+	recorder.name = name
+
+	return nil
+}
+
+// StopRecording 停止录制。
+func (c *DevChannel) StopRecording(pluginID string) (*Scenario, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	recorder, exists := c.recorders[pluginID]
+	if !exists || !recorder.recording {
+		return nil, errors.New("not recording")
+	}
+
+	recorder.recording = false
+
+	scenario := &Scenario{
+		Name:      recorder.name,
+		CreatedAt: recorder.startTime,
+		Steps:     recorder.steps,
+		Metadata:  make(map[string]interface{}),
+	}
+
+	return scenario, nil
+}
+
+// IsRecording 检查是否正在录制。
+func (c *DevChannel) IsRecording(pluginID string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	recorder, exists := c.recorders[pluginID]
+	if !exists {
+		return false
+	}
+	return recorder.recording
+}
+
+// GetRecordedStepCount 获取录制的步骤数量。
+func (c *DevChannel) GetRecordedStepCount(pluginID string) int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	recorder, exists := c.recorders[pluginID]
+	if !exists {
+		return 0
+	}
+	return len(recorder.steps)
+}
+
+// RecordStep 录制步骤。
+func (c *DevChannel) RecordStep(pluginID, stepType, target string, action interface{}) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	recorder, exists := c.recorders[pluginID]
+	if !exists || !recorder.recording {
+		return nil // 未录制，忽略
+	}
+
+	offset := time.Since(recorder.startTime).Milliseconds()
+
+	step := &RecordStep{
+		Type:   stepType,
+		Offset: offset,
+		Target: target,
+		Action: action,
+	}
+
+	recorder.steps = append(recorder.steps, step)
+
+	return nil
+}
+

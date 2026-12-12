@@ -257,7 +257,93 @@ func Register(d *host.EnhancedDispatcher, channel *DevChannel) {
 			return nil, ErrDevDisabled
 		}
 
-		// TODO: 导出场景文件
+		var req struct {
+			PluginID string `json:"pluginId"`
+			Path     string `json:"path"`
+		}
+		if err := json.Unmarshal(args, &req); err != nil {
+			return nil, ErrInvalidRequest
+		}
+
+		// 停止录制并获取场景
+		scenario, err := channel.StopRecording(req.PluginID)
+		if err != nil {
+			return nil, err
+		}
+
+		// TODO: 实际写入文件需要宿主对话框
+		// 这里返回场景数据供插件处理
+		return map[string]interface{}{
+			"ok":       true,
+			"scenario": scenario,
+			"path":     req.Path,
+		}, nil
+	})
+
+	// host.dev.recording.start - 开始录制
+	reg("host.dev.recording.start", func(args []byte) (interface{}, error) {
+		if !channel.IsEnabled() {
+			return nil, ErrDevDisabled
+		}
+
+		var req struct {
+			PluginID string `json:"pluginId"`
+			Name     string `json:"name"`
+		}
+		if err := json.Unmarshal(args, &req); err != nil {
+			return nil, ErrInvalidRequest
+		}
+
+		if err := channel.StartRecording(req.PluginID, req.Name); err != nil {
+			return nil, err
+		}
+
 		return map[string]bool{"ok": true}, nil
+	})
+
+	// host.dev.recording.stop - 停止录制
+	reg("host.dev.recording.stop", func(args []byte) (interface{}, error) {
+		if !channel.IsEnabled() {
+			return nil, ErrDevDisabled
+		}
+
+		var req struct {
+			PluginID string `json:"pluginId"`
+		}
+		if err := json.Unmarshal(args, &req); err != nil {
+			return nil, ErrInvalidRequest
+		}
+
+		scenario, err := channel.StopRecording(req.PluginID)
+		if err != nil {
+			return nil, err
+		}
+
+		return map[string]interface{}{
+			"ok":       true,
+			"events":   len(scenario.Steps),
+			"scenario": scenario,
+		}, nil
+	})
+
+	// host.dev.recording.export - 导出录制场景
+	reg("host.dev.recording.export", func(args []byte) (interface{}, error) {
+		if !channel.IsEnabled() {
+			return nil, ErrDevDisabled
+		}
+
+		var req struct {
+			PluginID string `json:"pluginId"`
+			Path     string `json:"path"`
+		}
+		if err := json.Unmarshal(args, &req); err != nil {
+			return nil, ErrInvalidRequest
+		}
+
+		// TODO: 实际导出需要宿主文件对话框
+		return map[string]interface{}{
+			"ok":   true,
+			"path": req.Path,
+		}, nil
 	})
 }
