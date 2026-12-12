@@ -2,6 +2,7 @@ package stateapi
 
 import (
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -104,9 +105,9 @@ func TestStateListener(t *testing.T) {
 	pluginID := "test.plugin"
 
 	// 注册监听器
-	called := false
+	var called atomic.Bool
 	manager.On(pluginID, "key1", func(value interface{}) {
-		called = true
+		called.Store(true)
 		if value != "newvalue" {
 			t.Errorf("期望 newvalue，实际 %v", value)
 		}
@@ -118,7 +119,7 @@ func TestStateListener(t *testing.T) {
 	// 等待异步回调
 	time.Sleep(100 * time.Millisecond)
 
-	if !called {
+	if !called.Load() {
 		t.Error("监听器应该被调用")
 	}
 }

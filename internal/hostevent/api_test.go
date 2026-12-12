@@ -153,16 +153,16 @@ func TestTimerAfter(t *testing.T) {
 	api := NewTimerAPI()
 	defer api.Close()
 
-	called := false
+	var called atomic.Bool
 	err := api.After("timer1", "plugin1", 50*time.Millisecond, func() {
-		called = true
+		called.Store(true)
 	})
 	if err != nil {
 		t.Fatalf("After failed: %v", err)
 	}
 
 	time.Sleep(100 * time.Millisecond)
-	if !called {
+	if !called.Load() {
 		t.Error("Timer callback not called")
 	}
 }
@@ -171,17 +171,17 @@ func TestTimerEvery(t *testing.T) {
 	api := NewTimerAPI()
 	defer api.Close()
 
-	count := 0
+	var count atomic.Int32
 	err := api.Every("timer1", "plugin1", 30*time.Millisecond, func() {
-		count++
+		count.Add(1)
 	})
 	if err != nil {
 		t.Fatalf("Every failed: %v", err)
 	}
 
 	time.Sleep(100 * time.Millisecond)
-	if count < 2 {
-		t.Errorf("Expected at least 2 calls, got %d", count)
+	if count.Load() < 2 {
+		t.Errorf("Expected at least 2 calls, got %d", count.Load())
 	}
 
 	// 取消定时器
@@ -190,9 +190,9 @@ func TestTimerEvery(t *testing.T) {
 		t.Fatalf("Cancel failed: %v", err)
 	}
 
-	oldCount := count
+	oldCount := count.Load()
 	time.Sleep(50 * time.Millisecond)
-	if count != oldCount {
+	if count.Load() != oldCount {
 		t.Error("Timer should stop after cancel")
 	}
 }

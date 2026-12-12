@@ -3,6 +3,7 @@ package appapi
 import (
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -118,9 +119,9 @@ func TestEventListener(t *testing.T) {
 	manager := NewAppManager("1.0.0", "zh-CN", "light")
 
 	// 注册监听器
-	called := false
+	var called atomic.Bool
 	manager.On("language", func(data interface{}) {
-		called = true
+		called.Store(true)
 		if lang, ok := data.(string); !ok || lang != "en-US" {
 			t.Errorf("期望语言 en-US，实际 %v", data)
 		}
@@ -132,7 +133,7 @@ func TestEventListener(t *testing.T) {
 	// 等待异步回调
 	time.Sleep(100 * time.Millisecond)
 
-	if !called {
+	if !called.Load() {
 		t.Error("监听器应该被调用")
 	}
 }

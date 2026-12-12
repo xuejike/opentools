@@ -1,6 +1,7 @@
 package windowapi
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -57,9 +58,9 @@ func TestWindowEvents(t *testing.T) {
 	manager := NewWindowManager()
 
 	// 测试标题事件
-	titleCalled := false
+	var titleCalled atomic.Bool
 	manager.On("title", func(data interface{}) {
-		titleCalled = true
+		titleCalled.Store(true)
 		if title, ok := data.(string); !ok || title != "New Title" {
 			t.Errorf("期望标题 'New Title'，实际 %v", data)
 		}
@@ -68,20 +69,20 @@ func TestWindowEvents(t *testing.T) {
 	manager.SetTitle("New Title")
 	time.Sleep(100 * time.Millisecond)
 
-	if !titleCalled {
+	if !titleCalled.Load() {
 		t.Error("标题事件应该被触发")
 	}
 
 	// 测试子输入框事件
-	subInputCalled := false
+	var subInputCalled atomic.Bool
 	manager.On("subInput", func(data interface{}) {
-		subInputCalled = true
+		subInputCalled.Store(true)
 	})
 
 	manager.SetSubInput("Search...")
 	time.Sleep(100 * time.Millisecond)
 
-	if !subInputCalled {
+	if !subInputCalled.Load() {
 		t.Error("子输入框事件应该被触发")
 	}
 }
@@ -93,9 +94,9 @@ func TestWindowActions(t *testing.T) {
 	actions := []string{"show", "hide", "focus", "minimize", "maximize", "restore", "close"}
 
 	for _, action := range actions {
-		called := false
+		var called atomic.Bool
 		manager.On(action, func(data interface{}) {
-			called = true
+			called.Store(true)
 		})
 
 		switch action {
@@ -117,7 +118,7 @@ func TestWindowActions(t *testing.T) {
 
 		time.Sleep(50 * time.Millisecond)
 
-		if !called {
+		if !called.Load() {
 			t.Errorf("%s 事件应该被触发", action)
 		}
 	}
