@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/xuejike/opentools/plugins/clipboard/history"
+	"github.com/xuejike/opentools/plugins-market/clipboard/history"
 	"github.com/xuejike/opentools/sdk/go/wasmrt"
 )
 

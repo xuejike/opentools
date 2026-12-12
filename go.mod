@@ -8,11 +8,11 @@ require (
 	github.com/mozillazg/go-pinyin v0.20.0
 	github.com/spf13/cobra v1.10.2
 	github.com/tetratelabs/wazero v1.12.0
-	github.com/xuejike/mygo-dsl v0.0.0-20261209063529-cda08b67c09a
+	github.com/xuejike/mygo-dsl v0.0.0-20261212102611-4dd102aa9a00
 	github.com/xuejike/opentools/plugins/marketplace v0.0.0
-	github.com/xuejike/opentools/plugins/settings v0.0.0
 	github.com/xuejike/opentools/plugins/uitest v0.0.0
 	golang.org/x/mod v0.44.0
+	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.34.5
 )
@@ -28,7 +28,6 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
 	golang.org/x/image v0.48.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	modernc.org/libc v1.55.3 // indirect
 	modernc.org/mathutil v1.6.0 // indirect
