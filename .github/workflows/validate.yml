@@ -20,7 +20,7 @@ jobs:
     
     - name: Install otp CLI
       run: |
-        go install github.com/xuejike/opentools/cmd/otp@latest
+        go install github.com/xuejike/opentools/cmd/otp@f7a83082ddc85e3396942d33adc9462bc342829c
     
     - name: Validate package structure
       run: |

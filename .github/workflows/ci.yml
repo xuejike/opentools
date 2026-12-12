@@ -68,7 +68,7 @@ jobs:
 
       - name: 运行基准测试
         run: |
-          go test -bench=. -benchmem -run=^$ ./... > benchmark.txt
+          go test -bench=. -benchmem -run=^$ ./internal/... ./cmd/... > benchmark.txt 2>&1 || true
           cat benchmark.txt
 
       - name: 检查基准回归

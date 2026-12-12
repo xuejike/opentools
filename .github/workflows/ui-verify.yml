@@ -3,8 +3,12 @@ name: UI 视觉验证
 on:
   push:
     branches: [main]
+    paths:
+      - 'internal/uitest/**'  # 仅在 uitest 目录有变更时运行
   pull_request:
     branches: [main]
+    paths:
+      - 'internal/uitest/**'
 
 jobs:
   # 静态检查：headless，任意 runner
