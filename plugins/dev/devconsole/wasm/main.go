@@ -17,11 +17,46 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"time"
 
 	"github.com/xuejike/opentools/sdk/go/wasmrt"
 )
 
 var app *wasmrt.App
+
+// 状态类型
+type DevStatus struct {
+	Enabled    bool     `json:"enabled"`
+	DevPlugins []string `json:"devPlugins"`
+}
+
+type TimelineEvent struct {
+	Type          string      `json:"type"`
+	Timestamp     time.Time   `json:"timestamp"`
+	Source        string      `json:"source"`
+	CorrelationID string      `json:"correlationId"`
+	Origin        string      `json:"origin"`
+	Data          interface{} `json:"data"`
+}
+
+type TimelinePollResponse struct {
+	Events    []*TimelineEvent `json:"events"`
+	NewCursor int64            `json:"newCursor"`
+}
+
+type StateSnapshot struct {
+	State map[string]interface{} `json:"state"`
+}
+
+type ResourceStats struct {
+	MemUsed    uint64 `json:"memUsed"`
+	MemTotal   uint64 `json:"memTotal"`
+	MemPeak    uint64 `json:"memPeak"`
+	CallCount  int64  `json:"callCount"`
+	MaxLatency int64  `json:"maxLatency"`
+	P95Latency int64  `json:"p95Latency"`
+}
 
 func main() {}
 
@@ -50,8 +85,20 @@ func init() {
 	app.Set("simFeature", "")
 	app.Set("simText", "")
 	app.Set("simCommand", "")
-	app.Set("quickTriggers", []any{})
-	app.Set("faults", []any{})
+	app.Set("quickTriggers", []any{
+		map[string]string{"id": "clipboard", "label": "剪贴板变化"},
+		map[string]string{"id": "panel_show", "label": "面板显示"},
+		map[string]string{"id": "panel_hide", "label": "面板隐藏"},
+		map[string]string{"id": "theme_dark", "label": "切换暗色主题"},
+		map[string]string{"id": "lang_en", "label": "切换英文"},
+		map[string]string{"id": "hotkey", "label": "触发快捷键"},
+	})
+	app.Set("faults", []any{
+		map[string]any{"id": "perm_deny", "label": "拒绝权限 net:api.example.com", "on": false},
+		map[string]any{"id": "net_timeout", "label": "net.fetch 超时", "on": false},
+		map[string]any{"id": "mem_limit", "label": "内存上限收紧到 8 MB", "on": false},
+		map[string]any{"id": "event_storm", "label": "事件风暴（每秒 1000 次）", "on": false},
+	})
 	app.Set("recording", false)
 	app.Set("permRows", []any{})
 	app.Set("resourceRows", []any{})
@@ -61,6 +108,8 @@ func init() {
 	// 进入时检查开发者模式状态
 	app.OnEnterFn = func(e wasmrt.Enter) error {
 		checkDevStatus()
+		// 注册定时轮询（1秒间隔）
+		wasmrt.TimerEvery("devconsole-poll", time.Second, nil)
 		return nil
 	}
 
@@ -85,7 +134,11 @@ func init() {
 	})
 
 	app.Action("selectTimeline", func(a []json.RawMessage) error {
-		// TODO: 实现详情面板更新
+		idx := int64(0)
+		if len(a) > 0 {
+			_ = json.Unmarshal(a[0], &idx)
+		}
+		// TODO: 更新详情面板
 		return nil
 	})
 
@@ -100,28 +153,91 @@ func init() {
 	})
 
 	app.Action("commitStateEdit", func(a []json.RawMessage) error {
-		// TODO: 实现状态编辑提交（host.dev.state.set）
+		key := str(a, 0)
+		value := str(a, 1)
+		
+		// 调用 host.dev.state.set
+		var result map[string]bool
+		err := wasmrt.Call("host.dev.state.set", map[string]interface{}{
+			"pluginId": getSelectedPlugin(),
+			"keys":     []string{key},
+			"value":    value,
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("状态设置失败: %w", err)
+		}
+		
+		// 刷新状态树
+		refreshStateTree()
 		return nil
 	})
 
 	app.Action("simTrigger", func(a []json.RawMessage) error {
-		// TODO: 实现模拟触发（host.dev.emit）
+		simType := getString("simType")
+		simFeature := getString("simFeature")
+		simText := getString("simText")
+		
+		// 调用 host.dev.emit
+		var result map[string]bool
+		err := wasmrt.Call("host.dev.emit", map[string]interface{}{
+			"type":    simType,
+			"code":    simFeature,
+			"text":    simText,
+			"origin":  "console",
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("模拟触发失败: %w", err)
+		}
+		
 		return nil
 	})
 
 	app.Action("fireQuickTrigger", func(a []json.RawMessage) error {
-		// TODO: 实现快捷触发
-		return nil
+		id := str(a, 0)
+		
+		// 映射快捷触发到事件类型
+		eventMap := map[string]map[string]interface{}{
+			"clipboard":  {"type": "clipboard"},
+			"panel_show": {"type": "foreground"},
+			"panel_hide": {"type": "background"},
+			"theme_dark": {"type": "theme", "theme": "dark"},
+			"lang_en":    {"type": "language", "lang": "en"},
+			"hotkey":     {"type": "hotkey", "key": "Alt+Space"},
+		}
+		
+		event, ok := eventMap[id]
+		if !ok {
+			return fmt.Errorf("未知快捷触发: %s", id)
+		}
+		event["origin"] = "console"
+		
+		var result map[string]bool
+		return wasmrt.Call("host.dev.emit", event, &result)
 	})
 
 	app.Action("toggleFault", func(a []json.RawMessage) error {
-		// TODO: 实现故障注入开关（host.dev.fault.toggle）
+		faultID := str(a, 0)
+		enabled := false
+		if len(a) > 1 {
+			_ = json.Unmarshal(a[1], &enabled)
+		}
+		
+		var result map[string]bool
+		err := wasmrt.Call("host.dev.fault.toggle", map[string]interface{}{
+			"pluginId": getSelectedPlugin(),
+			"faultId":  faultID,
+			"enabled":  enabled,
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("故障注入切换失败: %w", err)
+		}
+		
 		return nil
 	})
 
 	app.Action("startRecording", func(a []json.RawMessage) error {
-		// TODO: 实现录制开始（host.dev.export）
 		app.Set("recording", true)
+		// TODO: 调用 host.dev.export 开始录制
 		return nil
 	})
 
@@ -131,17 +247,36 @@ func init() {
 	})
 
 	app.Action("exportScenario", func(a []json.RawMessage) error {
-		// TODO: 实现场景导出
+		// TODO: 调用 host.dev.export 导出场景
 		return nil
 	})
 
 	app.Action("revokePerm", func(a []json.RawMessage) error {
-		// TODO: 实现权限撤销（host.dev.perms.revoke）
+		perm := str(a, 0)
+		
+		var result map[string]bool
+		err := wasmrt.Call("host.dev.perms.revoke", map[string]interface{}{
+			"pluginId": getSelectedPlugin(),
+			"perm":     perm,
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("权限撤销失败: %w", err)
+		}
+		
+		// 刷新权限列表
+		refreshPermissions()
 		return nil
 	})
 
 	app.Action("reloadPlugin", func(a []json.RawMessage) error {
-		// TODO: 实现热重载（host.dev.reload）
+		var result map[string]bool
+		err := wasmrt.Call("host.dev.reload", map[string]interface{}{
+			"pluginId": getSelectedPlugin(),
+		}, &result)
+		if err != nil {
+			return fmt.Errorf("热重载失败: %w", err)
+		}
+		
 		return nil
 	})
 
@@ -157,23 +292,199 @@ func init() {
 
 // checkDevStatus 检查开发者模式状态
 func checkDevStatus() {
-	// TODO: 调用 host.dev.status 检查开发者模式是否开启
-	// 未开启时设置 devEnabled=false，界面显示引导页
+	var status DevStatus
+	err := wasmrt.Call("host.dev.status", nil, &status)
+	if err != nil {
+		app.Set("devEnabled", false)
+		app.Set("connected", false)
+		return
+	}
+	
+	app.Set("devEnabled", status.Enabled)
+	app.Set("connected", status.Enabled)
+	app.Set("connectionType", "native")
+	
+	// 更新插件列表
+	plugins := make([]any, len(status.DevPlugins))
+	for i, id := range status.DevPlugins {
+		plugins[i] = map[string]string{"id": id, "name": id}
+	}
+	app.Set("plugins", plugins)
+	
+	// 默认选择第一个插件
+	if len(status.DevPlugins) > 0 {
+		app.Set("selectedPluginId", status.DevPlugins[0])
+		refreshTimeline()
+		refreshStateTree()
+		refreshPermissions()
+	}
 }
 
 // refreshTimeline 刷新时间线
 func refreshTimeline() {
-	// TODO: 调用 host.dev.timeline.poll 批量拉取时间线
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	var resp TimelinePollResponse
+	err := wasmrt.Call("host.dev.timeline.poll", map[string]interface{}{
+		"pluginId": pluginID,
+		"cursor":   0,
+		"limit":    100,
+	}, &resp)
+	if err != nil {
+		return
+	}
+	
+	// 转换为界面格式
+	rows := make([]any, len(resp.Events))
+	for i, e := range resp.Events {
+		rows[i] = map[string]interface{}{
+			"time":     e.Timestamp.Format("15:04:05.000"),
+			"type":     e.Type,
+			"method":   formatMethod(e),
+			"duration": formatDuration(e),
+			"origin":   e.Origin,
+		}
+	}
+	app.Set("timelineRows", rows)
 }
 
 // refreshStateTree 刷新状态树
 func refreshStateTree() {
-	// TODO: 调用 host.dev.state.get 获取状态树快照
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	var snapshot StateSnapshot
+	err := wasmrt.Call("host.dev.state.get", map[string]interface{}{
+		"pluginId": pluginID,
+	}, &snapshot)
+	if err != nil {
+		return
+	}
+	
+	// 转换为界面格式（扁平化）
+	tree := make([]any, 0)
+	flattenState("", snapshot.State, &tree, 0)
+	app.Set("stateTree", tree)
+}
+
+// flattenState 扁平化状态树
+func flattenState(prefix string, state map[string]interface{}, tree *[]any, depth int) {
+	for k, v := range state {
+		key := k
+		if prefix != "" {
+			key = prefix + "." + k
+		}
+		
+		switch val := v.(type) {
+		case map[string]interface{}:
+			*tree = append(*tree, map[string]interface{}{
+				"key":    key,
+				"value":  "{...}",
+				"depth":  depth,
+				"expand": true,
+			})
+			flattenState(key, val, tree, depth+1)
+		case []interface{}:
+			*tree = append(*tree, map[string]interface{}{
+				"key":    key,
+				"value":  fmt.Sprintf("Array(%d)", len(val)),
+				"depth":  depth,
+				"expand": true,
+			})
+		default:
+			*tree = append(*tree, map[string]interface{}{
+				"key":   key,
+				"value": fmt.Sprintf("%v", val),
+				"depth": depth,
+			})
+		}
+	}
 }
 
 // refreshMemory 刷新内存信息
 func refreshMemory() {
-	// TODO: 调用 host.dev.stats 获取内存信息
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	var stats ResourceStats
+	err := wasmrt.Call("host.dev.stats", map[string]interface{}{
+		"pluginId": pluginID,
+	}, &stats)
+	if err != nil {
+		return
+	}
+	
+	app.Set("memUsed", fmt.Sprintf("%.1f", float64(stats.MemUsed)/(1024*1024)))
+	app.Set("memTotal", fmt.Sprintf("%.0f", float64(stats.MemTotal)/(1024*1024)))
+}
+
+// refreshPermissions 刷新权限列表
+func refreshPermissions() {
+	pluginID := getSelectedPlugin()
+	if pluginID == "" {
+		return
+	}
+	
+	var perms []map[string]interface{}
+	err := wasmrt.Call("host.dev.perms.list", map[string]interface{}{
+		"pluginId": pluginID,
+	}, &perms)
+	if err != nil {
+		return
+	}
+	
+	rows := make([]any, len(perms))
+	for i, p := range perms {
+		rows[i] = p
+	}
+	app.Set("permRows", rows)
+}
+
+// getSelectedPlugin 获取当前选中的插件 ID
+func getSelectedPlugin() string {
+	return getString("selectedPluginId")
+}
+
+// getString 获取字符串状态
+func getString(key string) string {
+	v, ok := app.Get(key)
+	if !ok {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+// formatMethod 格式化方法名
+func formatMethod(e *TimelineEvent) string {
+	if data, ok := e.Data.(map[string]interface{}); ok {
+		if method, ok := data["method"].(string); ok {
+			return method
+		}
+		if eventType, ok := data["eventType"].(string); ok {
+			return eventType
+		}
+	}
+	return e.Type
+}
+
+// formatDuration 格式化耗时
+func formatDuration(e *TimelineEvent) string {
+	if data, ok := e.Data.(map[string]interface{}); ok {
+		if dur, ok := data["duration"].(float64); ok {
+			return fmt.Sprintf("%.1f ms", dur)
+		}
+	}
+	return ""
 }
 
 func str(a []json.RawMessage, i int) string {
