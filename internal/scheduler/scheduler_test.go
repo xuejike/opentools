@@ -630,12 +630,23 @@ func TestSchedulerFireDebug(t *testing.T) {
 	t.Logf("task registered: id=%s, nextRunAt=%v", task.ID, task.NextRunAt)
 	t.Logf("current clock time: %v", clock.Now())
 
+	// 等待调度循环创建定时器（最多等 2 秒）
+	for i := 0; i < 40; i++ {
+		if clock.WaiterCount() > 0 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if clock.WaiterCount() == 0 {
+		t.Fatal("调度循环未创建定时器")
+	}
+
 	// 检查堆状态
 	sched.mu.RLock()
 	heapLen := sched.heap.Len()
 	timersLen := len(sched.timers)
 	sched.mu.RUnlock()
-	t.Logf("heap len: %d, timers len: %d", heapLen, timersLen)
+	t.Logf("heap len: %d, timers len: %d, clock waiters: %d", heapLen, timersLen, clock.WaiterCount())
 
 	// 推进时钟
 	t.Log("advancing clock by 6 seconds...")
