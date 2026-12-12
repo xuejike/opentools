@@ -63,7 +63,11 @@ func (b *RingBuffer) Push(event *Event) {
 func (b *RingBuffer) GetAll() []*Event {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
+	return b.getAllLocked()
+}
 
+// getAllLocked 内部方法：获取所有事件（调用者必须已持有读锁或写锁）。
+func (b *RingBuffer) getAllLocked() []*Event {
 	if b.size == 0 {
 		return nil
 	}
@@ -90,7 +94,7 @@ func (b *RingBuffer) Poll(cursor int64, limit int) ([]*Event, int64) {
 
 	// 简化实现：返回全部事件
 	// 实际应该根据 cursor 过滤
-	events := b.GetAll()
+	events := b.getAllLocked()
 	if len(events) == 0 {
 		return nil, cursor
 	}
