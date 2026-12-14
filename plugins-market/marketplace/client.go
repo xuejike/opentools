@@ -299,6 +299,81 @@ func (c *Client) GetNpmRegistry() *NpmRegistry {
 	return c.npmRegistry
 }
 
+// GetNpmMirrors 获取 npm 镜像列表。
+func (c *Client) GetNpmMirrors() []NpmMirror {
+	if c.npmRegistry == nil {
+		return nil
+	}
+	return c.npmRegistry.GetMirrors()
+}
+
+// GetCurrentNpmMirror 获取当前 npm 镜像名称。
+func (c *Client) GetCurrentNpmMirror() string {
+	if c.npmRegistry == nil {
+		return ""
+	}
+	return c.npmRegistry.GetCurrentMirror()
+}
+
+// SwitchNpmMirror 切换到指定 npm 镜像。
+func (c *Client) SwitchNpmMirror(mirrorName string) error {
+	if c.npmRegistry == nil {
+		return fmt.Errorf("npm registry not initialized")
+	}
+	return c.npmRegistry.SwitchMirror(mirrorName)
+}
+
+// AddNpmMirror 添加 npm 镜像。
+func (c *Client) AddNpmMirror(name, url string) {
+	if c.npmRegistry == nil {
+		c.npmRegistry = NewNpmRegistry()
+	}
+	c.npmRegistry.AddMirror(NpmMirror{
+		Name: name,
+		URL:  url,
+	})
+}
+
+// RemoveNpmMirror 移除 npm 镜像。
+func (c *Client) RemoveNpmMirror(name string) bool {
+	if c.npmRegistry == nil {
+		return false
+	}
+	return c.npmRegistry.RemoveMirror(name)
+}
+
+// SetNpmAutoSwitch 设置 npm 自动切换镜像。
+func (c *Client) SetNpmAutoSwitch(enabled bool) {
+	if c.npmRegistry == nil {
+		c.npmRegistry = NewNpmRegistry()
+	}
+	c.npmRegistry.SetAutoSwitch(enabled)
+}
+
+// GetNpmAutoSwitch 获取 npm 自动切换设置。
+func (c *Client) GetNpmAutoSwitch() bool {
+	if c.npmRegistry == nil {
+		return true
+	}
+	return c.npmRegistry.AutoSwitch
+}
+
+// SetNpmTimeout 设置 npm 超时时间（秒）。
+func (c *Client) SetNpmTimeout(seconds int) {
+	if c.npmRegistry == nil {
+		c.npmRegistry = NewNpmRegistry()
+	}
+	c.npmRegistry.SetTimeout(seconds)
+}
+
+// TestNpmMirror 测试 npm 镜像连通性。
+func (c *Client) TestNpmMirror(mirrorURL string) (bool, time.Duration) {
+	if c.npmRegistry == nil {
+		c.npmRegistry = NewNpmRegistry()
+	}
+	return c.npmRegistry.TestMirror(mirrorURL)
+}
+
 // downloadPackage 下载 .otp 包。
 func (c *Client) downloadPackage(url string) ([]byte, error) {
 	reqURL := c.resolveURL(url)

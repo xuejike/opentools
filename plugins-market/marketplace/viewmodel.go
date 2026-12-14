@@ -22,6 +22,12 @@ type ViewModel struct {
 	// 详情插件 ID
 	DetailPluginID string
 
+	// 镜像设置
+	CurrentMirror string
+	Mirrors       []NpmMirror
+	AutoSwitch    bool
+	ShowMirrorSettings bool
+
 	// 内部状态
 	categories []*Category
 	plugins    []*Plugin
@@ -247,4 +253,41 @@ func (vm *ViewModel) SetPlugins(plugins []*Plugin) {
 			}
 		}
 	}
+}
+
+// --- 镜像设置 ---
+
+// SetMirrors 设置镜像列表（由宿主调用）。
+func (vm *ViewModel) SetMirrors(mirrors []NpmMirror) {
+	vm.Mirrors = mirrors
+}
+
+// SetCurrentMirror 设置当前镜像名称（由宿主调用）。
+func (vm *ViewModel) SetCurrentMirror(name string) {
+	vm.CurrentMirror = name
+}
+
+// SetAutoSwitch 设置自动切换状态（由宿主调用）。
+func (vm *ViewModel) SetAutoSwitch(enabled bool) {
+	vm.AutoSwitch = enabled
+}
+
+// ToggleMirrorSettings 切换镜像设置显示。
+func (vm *ViewModel) ToggleMirrorSettings() {
+	vm.ShowMirrorSettings = !vm.ShowMirrorSettings
+}
+
+// IsCurrentMirror 检查是否是当前镜像。
+func (vm *ViewModel) IsCurrentMirror(mirrorName string) bool {
+	return vm.CurrentMirror == mirrorName
+}
+
+// GetMirrorURL 获取镜像 URL。
+func (vm *ViewModel) GetMirrorURL(mirrorName string) string {
+	for _, m := range vm.Mirrors {
+		if m.Name == mirrorName {
+			return m.URL
+		}
+	}
+	return ""
 }

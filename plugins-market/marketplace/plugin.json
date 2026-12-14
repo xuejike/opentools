@@ -27,14 +27,16 @@
           "installed", "installedCount", "updatableCount",
           "detail", "detailPlugin", "detailTab",
           "loading", "error", "offline",
-          "mirror", "silentUpdate"
+          "mirror", "mirrors", "currentMirror", "autoSwitch",
+          "silentUpdate", "mirrorSettings"
         ],
         "actions": [
           "switchView", "switchCategory", "search", "clearSearch",
           "showDetail", "backToList", "switchTab",
           "install", "update", "updateAll", "rollback", "uninstall",
           "openHomepage", "reportPlugin",
-          "refreshIndex", "setMirror", "toggleSilentUpdate"
+          "refreshIndex", "setMirror", "switchMirror", "addMirror", "removeMirror",
+          "toggleAutoSwitch", "toggleSilentUpdate", "testMirror"
         ]
       }
     }

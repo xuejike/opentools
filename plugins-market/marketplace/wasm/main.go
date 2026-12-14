@@ -46,6 +46,10 @@ func init() {
 	app.Set("error", "")
 	app.Set("offline", false)
 	app.Set("mirror", "")
+	app.Set("mirrors", []any{})
+	app.Set("currentMirror", "npm-official")
+	app.Set("autoSwitch", true)
+	app.Set("mirrorSettings", false)
 	app.Set("silentUpdate", false)
 
 	// 探测宿主能力
@@ -431,6 +435,156 @@ func init() {
 		return nil
 	})
 
+	// 镜像设置相关 actions
+	app.Action("switchMirror", func(a []json.RawMessage) error {
+		var req struct {
+			Mirror string `json:"mirror"`
+		}
+		json.Unmarshal(a[0], &req)
+		
+		app.Set("loading", true)
+		app.Set("error", "")
+		
+		// 调用宿主切换镜像
+		var result map[string]any
+		err := wasmrt.Call("host.plugins.switchNpmMirror", map[string]string{
+			"mirror": req.Mirror,
+		}, &result)
+		
+		if err != nil {
+			app.Set("error", "切换镜像失败: "+err.Error())
+		} else {
+			app.Set("currentMirror", req.Mirror)
+			// 保存到 host.settings
+			wasmrt.Call("host.settings.set", map[string]string{
+				"key":   "marketplace.npmMirror",
+				"value": req.Mirror,
+			}, &result)
+		}
+		
+		app.Set("loading", false)
+		return nil
+	})
+
+	app.Action("addMirror", func(a []json.RawMessage) error {
+		var req struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		}
+		json.Unmarshal(a[0], &req)
+		
+		if req.Name == "" || req.URL == "" {
+			app.Set("error", "镜像名称和 URL 不能为空")
+			return nil
+		}
+		
+		// 调用宿主添加镜像
+		var result map[string]any
+		err := wasmrt.Call("host.plugins.addNpmMirror", map[string]string{
+			"name": req.Name,
+			"url":  req.URL,
+		}, &result)
+		
+		if err != nil {
+			app.Set("error", "添加镜像失败: "+err.Error())
+		} else {
+			// 重新加载镜像列表
+			loadMirrorList()
+		}
+		return nil
+	})
+
+	app.Action("removeMirror", func(a []json.RawMessage) error {
+		var req struct {
+			Mirror string `json:"mirror"`
+		}
+		json.Unmarshal(a[0], &req)
+		
+		// 不允许删除默认镜像
+		if req.Mirror == "npm-official" {
+			app.Set("error", "不能删除默认镜像")
+			return nil
+		}
+		
+		// 调用宿主移除镜像
+		var result map[string]any
+		err := wasmrt.Call("host.plugins.removeNpmMirror", map[string]string{
+			"mirror": req.Mirror,
+		}, &result)
+		
+		if err != nil {
+			app.Set("error", "移除镜像失败: "+err.Error())
+		} else {
+			loadMirrorList()
+		}
+		return nil
+	})
+
+	app.Action("toggleAutoSwitch", func(a []json.RawMessage) error {
+		v, _ := app.Get("autoSwitch")
+		current, _ := v.(bool)
+		newValue := !current
+		app.Set("autoSwitch", newValue)
+		
+		// 调用宿主设置
+		var result map[string]any
+		valueStr := "false"
+		if newValue {
+			valueStr = "true"
+		}
+		err := wasmrt.Call("host.plugins.setNpmAutoSwitch", map[string]string{
+			"enabled": valueStr,
+		}, &result)
+		if err != nil {
+			app.Set("error", "保存自动切换设置失败: "+err.Error())
+		} else {
+			// 保存到 host.settings
+			wasmrt.Call("host.settings.set", map[string]string{
+				"key":   "marketplace.npmAutoSwitch",
+				"value": valueStr,
+			}, &result)
+		}
+		return nil
+	})
+
+	app.Action("testMirror", func(a []json.RawMessage) error {
+		var req struct {
+			URL string `json:"url"`
+		}
+		json.Unmarshal(a[0], &req)
+		
+		if req.URL == "" {
+			app.Set("error", "URL 不能为空")
+			return nil
+		}
+		
+		app.Set("loading", true)
+		
+		// 调用宿主测试镜像
+		var result struct {
+			Success bool   `json:"success"`
+			Latency int64  `json:"latency"`
+		}
+		err := wasmrt.Call("host.plugins.testNpmMirror", map[string]string{
+			"url": req.URL,
+		}, &result)
+		
+		app.Set("loading", false)
+		
+		if err != nil {
+			app.Set("error", "测试失败: "+err.Error())
+		} else if result.Success {
+			app.Set("mirrorTestResult", map[string]any{
+				"success": true,
+				"latency": result.Latency,
+				"url":     req.URL,
+			})
+		} else {
+			app.Set("error", "镜像不可用")
+		}
+		return nil
+	})
+
 	// 进入回调
 	app.OnEnterFn = func(e wasmrt.Enter) error {
 		// 冷启动：先加载缓存，后刷新索引
@@ -469,6 +623,9 @@ func init() {
 		
 		// 加载待更新列表
 		loadUpdatablePlugins()
+		
+		// 加载镜像列表
+		loadMirrorList()
 		
 		// 注册定时更新检查（每 6 小时）
 		registerUpdateTimer()
@@ -538,6 +695,20 @@ func loadUpdatablePlugins() {
 	}
 	if err := wasmrt.Call("host.plugins.updates", nil, &result); err == nil {
 		app.Set("updatableCount", len(result.Updates))
+	}
+}
+
+// loadMirrorList 加载镜像列表。
+func loadMirrorList() {
+	var result struct {
+		Mirrors       []map[string]any `json:"mirrors"`
+		CurrentMirror string           `json:"currentMirror"`
+		AutoSwitch    bool             `json:"autoSwitch"`
+	}
+	if err := wasmrt.Call("host.plugins.getNpmMirrors", nil, &result); err == nil {
+		app.Set("mirrors", result.Mirrors)
+		app.Set("currentMirror", result.CurrentMirror)
+		app.Set("autoSwitch", result.AutoSwitch)
 	}
 }
 
