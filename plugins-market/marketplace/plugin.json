@@ -40,5 +40,5 @@
     }
   ],
   "permissions": ["db", "net:*", "timer", "system.open", "host.settings", "host.plugins.manage"],
-  "logo": "icon-marketplace"
+  "logo": "marketplace"
 }

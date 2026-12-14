@@ -479,9 +479,9 @@ func init() {
 
 // registerUpdateTimer 注册定时更新检查。
 func registerUpdateTimer() {
-	// 调用 timer.set 注册定时任务
+	// 调用 timer.register 注册定时任务
 	var result map[string]any
-	err := wasmrt.Call("timer.set", map[string]any{
+	err := wasmrt.Call("timer.register", map[string]any{
 		"id":       "marketplace.update-check",
 		"interval": 6 * 60 * 60 * 1000, // 6 小时（毫秒）
 		"repeat":   true,

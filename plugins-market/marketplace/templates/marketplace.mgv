@@ -2,594 +2,249 @@
   插件市场界面。状态全部由 wasm 插件提交（见 plugin.json 的 ui.state），模板不调用函数。
   布局：左侧分类栏 + 右侧内容区（浏览/详情）。
 -->
-<template name="marketplace">
-  <div class="marketplace">
+<template name="marketplace" theme="onevra">
+  <row fill gap="0">
     <!-- 左侧分类栏 -->
-    <aside class="sidebar">
-      <div class="categories">
-        <button class="category-item" data-class="discover" data-active="{{category == 'discover'}}" on:click="switchCategory:discover">
-          <span class="icon">🔍</span>
-          <span>发现</span>
-        </button>
-        <button class="category-item" data-class="tools" data-active="{{category == 'tools'}}" on:click="switchCategory:tools">
-          <span class="icon">🔧</span>
-          <span>工具</span>
-        </button>
-        <button class="category-item" data-class="dev" data-active="{{category == 'dev'}}" on:click="switchCategory:dev">
-          <span class="icon">💻</span>
-          <span>开发</span>
-        </button>
-        <button class="category-item" data-class="translate" data-active="{{category == 'translate'}}" on:click="switchCategory:translate">
-          <span class="icon">🌐</span>
-          <span>翻译 / 语言</span>
-        </button>
-        <button class="category-item" data-class="image" data-active="{{category == 'image'}}" on:click="switchCategory:image">
-          <span class="icon">🖼️</span>
-          <span>图片 / 媒体</span>
-        </button>
-        <button class="category-item" data-class="efficiency" data-active="{{category == 'efficiency'}}" on:click="switchCategory:efficiency">
-          <span class="icon">⚡</span>
-          <span>效率</span>
-        </button>
-      </div>
-      <div class="divider"></div>
-      <div class="installed-section">
-        <button class="category-item" data-class="installed" data-active="{{category == 'installed'}}" on:click="switchCategory:installed">
-          <span class="icon">📦</span>
-          <span>已安装</span>
-          <span class="badge">{{installedCount}}</span>
-        </button>
-        <button class="category-item" data-class="updatable" data-active="{{category == 'updatable'}}" on:click="switchCategory:updatable">
-          <span class="icon">🔄</span>
-          <span>可更新</span>
-          <span class="badge" data-hidden="{{updatableCount == 0}}">{{updatableCount}}</span>
-        </button>
-      </div>
-    </aside>
+    <column width="200" padding="16 0" gap="4" border="surface">
+      <text font-size="14" bold padding="0 16 8 16">分类</text>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'discover' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('discover')">
+        <text font-size="16">🔍</text>
+        <text font-size="13">发现</text>
+      </row>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'tools' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('tools')">
+        <text font-size="16">🔧</text>
+        <text font-size="13">工具</text>
+      </row>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'dev' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('dev')">
+        <text font-size="16">💻</text>
+        <text font-size="13">开发</text>
+      </row>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'translate' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('translate')">
+        <text font-size="16">🌐</text>
+        <text font-size="13">翻译 / 语言</text>
+      </row>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'image' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('image')">
+        <text font-size="16">🖼️</text>
+        <text font-size="13">图片 / 媒体</text>
+      </row>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'efficiency' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('efficiency')">
+        <text font-size="16">⚡</text>
+        <text font-size="13">效率</text>
+      </row>
+      
+      <divider />
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'installed' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('installed')">
+        <text font-size="16">📦</text>
+        <text font-size="13">已安装</text>
+        <text v-if="installedCount > 0" font-size="11" :background="theme.accent" padding="2 6" radius="10">{{ installedCount }}</text>
+      </row>
+      
+      <row padding="8 16" gap="8" align="center" radius="6" :background="category == 'updatable' ? theme.accent.alpha(0.1) : 'transparent'" @click="switchCategory('updatable')">
+        <text font-size="16">🔄</text>
+        <text font-size="13">可更新</text>
+        <text v-if="updatableCount > 0" font-size="11" :background="theme.accent" padding="2 6" radius="10">{{ updatableCount }}</text>
+      </row>
+    </column>
 
     <!-- 右侧内容区 -->
-    <main class="content">
+    <column grow="1" padding="24" gap="16">
       <!-- 浏览视图 -->
-      <div class="browse-view" v-if="view == 'browse'">
+      <column v-if="view == 'browse'" gap="16">
         <!-- 搜索框 -->
-        <div class="search-bar">
-          <input type="text" placeholder="搜索插件（支持拼音）" value="{{searchQuery}}" on:input="search" />
-          <button v-if="searchQuery" on:click="clearSearch">✕</button>
-        </div>
+        <row gap="8" align="center">
+          <text-input v-model="searchQuery" placeholder="搜索插件（支持拼音）" grow="1" @change="search" />
+          <button v-if="searchQuery != ''" variant="outline" @click="clearSearch">✕</button>
+        </row>
 
         <!-- 加载状态 -->
-        <div class="loading" v-if="loading">
-          <span>加载中...</span>
-        </div>
+        <text v-if="loading" font-size="13" :color="theme.textMuted">加载中...</text>
 
         <!-- 错误状态 -->
-        <div class="error" v-if="error">
-          <span>{{error}}</span>
-          <button on:click="refreshIndex">重试</button>
-        </div>
+        <column v-if="error" gap="8">
+          <text font-size="13" :color="theme.danger">{{ error }}</text>
+          <button variant="outline" @click="refreshIndex">重试</button>
+        </column>
 
         <!-- 官方推荐 -->
-        <section class="featured" v-if="category == 'discover' && !searchQuery">
-          <h2>官方推荐</h2>
-          <div class="plugin-grid">
-            <div class="plugin-card" v-for="plugin in featured" on:click="showDetail:plugin.id">
-              <div class="icon" style="background: {{plugin.iconBg}}">
-                <span>{{plugin.icon}}</span>
-              </div>
-              <div class="info">
-                <h3>{{plugin.name}}</h3>
-                <p>{{plugin.description}}</p>
-              </div>
-            </div>
-          </div>
-        </section>
+        <column v-if="category == 'discover' && searchQuery == ''" gap="12">
+          <text font-size="16" bold>官方推荐</text>
+          <scroll height="200">
+            <column gap="8">
+              <row v-for="plugin in featured" :key="plugin.id" gap="12" padding="12" radius="8" border="surface" @click="showDetail(plugin.id)">
+                <row width="48" height="48" :background="plugin.iconBg" radius="8" align="center">
+                  <text font-size="24">{{ plugin.icon }}</text>
+                </row>
+                <column grow="1" gap="4">
+                  <text font-size="14" bold>{{ plugin.name }}</text>
+                  <text font-size="12" :color="theme.textMuted">{{ plugin.description }}</text>
+                </column>
+              </row>
+            </column>
+          </scroll>
+        </column>
 
         <!-- 最近更新 -->
-        <section class="recent-updates" v-if="category == 'discover' && !searchQuery">
-          <h2>最近更新</h2>
-          <div class="plugin-list">
-            <div class="plugin-item" v-for="plugin in recentUpdates" on:click="showDetail:plugin.id">
-              <div class="icon" style="background: {{plugin.iconBg}}">
-                <span>{{plugin.icon}}</span>
-              </div>
-              <div class="info">
-                <h3>{{plugin.name}}</h3>
-                <p>{{plugin.description}}</p>
-              </div>
-              <div class="meta">
-                <span class="version">v{{plugin.version}}</span>
-                <button class="update-btn" v-if="plugin.hasUpdate" on:click="update:plugin.id">更新</button>
-              </div>
-            </div>
-          </div>
-        </section>
+        <column v-if="category == 'discover' && searchQuery == ''" gap="12">
+          <text font-size="16" bold>最近更新</text>
+          <scroll grow="1">
+            <column gap="8">
+              <row v-for="plugin in recentUpdates" :key="plugin.id" gap="12" padding="12" radius="8" border="surface" @click="showDetail(plugin.id)">
+                <row width="48" height="48" :background="plugin.iconBg" radius="8" align="center">
+                  <text font-size="24">{{ plugin.icon }}</text>
+                </row>
+                <column grow="1" gap="4">
+                  <text font-size="14" bold>{{ plugin.name }}</text>
+                  <text font-size="12" :color="theme.textMuted">{{ plugin.description }}</text>
+                </column>
+                <column gap="4">
+                  <text font-size="11" :color="theme.textMuted">v{{ plugin.version }}</text>
+                  <button v-if="plugin.hasUpdate" variant="primary" @click="update(plugin.id)">更新</button>
+                </column>
+              </row>
+            </column>
+          </scroll>
+        </column>
 
         <!-- 分类列表 -->
-        <section class="category-list" v-if="category != 'discover'">
-          <h2>{{categoryName}}</h2>
-          <div class="plugin-list">
-            <div class="plugin-item" v-for="plugin in plugins" on:click="showDetail:plugin.id">
-              <div class="icon" style="background: {{plugin.iconBg}}">
-                <span>{{plugin.icon}}</span>
-              </div>
-              <div class="info">
-                <h3>{{plugin.name}}</h3>
-                <p>{{plugin.description}}</p>
-              </div>
-              <div class="actions">
-                <button v-if="!plugin.installed" on:click="install:plugin.id">获取</button>
-                <button v-if="plugin.installed && plugin.hasUpdate" on:click="update:plugin.id">更新</button>
-                <button v-if="plugin.installed" on:click="showDetail:plugin.id">打开</button>
-              </div>
-            </div>
-          </div>
-        </section>
+        <column v-if="category != 'discover'" gap="12">
+          <text font-size="16" bold>{{ categoryName }}</text>
+          <scroll grow="1">
+            <column gap="8">
+              <row v-for="plugin in plugins" :key="plugin.id" gap="12" padding="12" radius="8" border="surface" @click="showDetail(plugin.id)">
+                <row width="48" height="48" :background="plugin.iconBg" radius="8" align="center">
+                  <text font-size="24">{{ plugin.icon }}</text>
+                </row>
+                <column grow="1" gap="4">
+                  <text font-size="14" bold>{{ plugin.name }}</text>
+                  <text font-size="12" :color="theme.textMuted">{{ plugin.description }}</text>
+                </column>
+                <row gap="8" align="center">
+                  <button v-if="!plugin.installed" variant="primary" @click="install(plugin.id)">获取</button>
+                  <button v-if="plugin.installed && plugin.hasUpdate" variant="primary" @click="update(plugin.id)">更新</button>
+                  <button v-if="plugin.installed" variant="outline" @click="showDetail(plugin.id)">打开</button>
+                </row>
+              </row>
+            </column>
+          </scroll>
+        </column>
 
         <!-- 搜索结果 -->
-        <section class="search-results" v-if="searchQuery">
-          <h2>搜索结果</h2>
-          <div class="plugin-list">
-            <div class="plugin-item" v-for="plugin in searchResults" on:click="showDetail:plugin.id">
-              <div class="icon" style="background: {{plugin.iconBg}}">
-                <span>{{plugin.icon}}</span>
-              </div>
-              <div class="info">
-                <h3>{{plugin.name}}</h3>
-                <p>{{plugin.description}}</p>
-              </div>
-              <div class="actions">
-                <button v-if="!plugin.installed" on:click="install:plugin.id">获取</button>
-                <button v-if="plugin.installed" on:click="showDetail:plugin.id">打开</button>
-              </div>
-            </div>
-          </div>
-          <div class="empty" v-if="searchResults.length == 0">
-            <p>未找到匹配的插件</p>
-          </div>
-        </section>
-      </div>
+        <column v-if="searchQuery != ''" gap="12">
+          <text font-size="16" bold>搜索结果</text>
+          <scroll grow="1">
+            <column gap="8">
+              <row v-for="plugin in searchResults" :key="plugin.id" gap="12" padding="12" radius="8" border="surface" @click="showDetail(plugin.id)">
+                <row width="48" height="48" :background="plugin.iconBg" radius="8" align="center">
+                  <text font-size="24">{{ plugin.icon }}</text>
+                </row>
+                <column grow="1" gap="4">
+                  <text font-size="14" bold>{{ plugin.name }}</text>
+                  <text font-size="12" :color="theme.textMuted">{{ plugin.description }}</text>
+                </column>
+                <row gap="8" align="center">
+                  <button v-if="!plugin.installed" variant="primary" @click="install(plugin.id)">获取</button>
+                  <button v-if="plugin.installed" variant="outline" @click="showDetail(plugin.id)">打开</button>
+                </row>
+              </row>
+              <text v-if="len(searchResults) == 0" font-size="13" :color="theme.textMuted" padding="32 0">未找到匹配的插件</text>
+            </column>
+          </scroll>
+        </column>
+      </column>
 
       <!-- 详情视图 -->
-      <div class="detail-view" v-if="view == 'detail'">
-        <div class="detail-header">
-          <button class="back-btn" on:click="backToList">← 返回</button>
-          <div class="plugin-info">
-            <div class="icon large" style="background: {{detailPlugin.iconBg}}">
-              <span>{{detailPlugin.icon}}</span>
-            </div>
-            <div class="meta">
-              <h1>{{detailPlugin.name}}</h1>
-              <div class="badges">
-                <span class="badge verified" v-if="detailPlugin.verified">✓ 已签名 · 已收录</span>
-                <span class="badge unverified" v-if="!detailPlugin.verified">⚠ 未验证</span>
-              </div>
-              <div class="info-row">
-                <span>作者：{{detailPlugin.author}}</span>
-                <span>ID：{{detailPlugin.id}}</span>
-                <span>许可证：{{detailPlugin.license}}</span>
-                <span>包大小：{{detailPlugin.size}}</span>
-              </div>
-              <div class="action-row">
-                <button class="primary" v-if="!detailPlugin.installed" on:click="install:detailPlugin.id">获取</button>
-                <button class="primary" v-if="detailPlugin.installed && detailPlugin.hasUpdate" on:click="update:detailPlugin.id">更新</button>
-                <button v-if="detailPlugin.installed" on:click="open:detailPlugin.id">打开</button>
-                <button v-if="detailPlugin.installed" on:click="uninstall:detailPlugin.id">卸载</button>
-              </div>
-            </div>
-          </div>
-        </div>
+      <column v-if="view == 'detail'" gap="16">
+        <button variant="ghost" @click="backToList">← 返回</button>
+        
+        <row gap="24">
+          <row width="72" height="72" :background="detailPlugin.iconBg" radius="8" align="center">
+            <text font-size="36">{{ detailPlugin.icon }}</text>
+          </row>
+          <column grow="1" gap="8">
+            <text font-size="20" bold>{{ detailPlugin.name }}</text>
+            <row gap="8">
+              <text v-if="detailPlugin.verified" font-size="11" :background="theme.success" padding="2 6" radius="4">✓ 已签名 · 已收录</text>
+              <text v-if="!detailPlugin.verified" font-size="11" :background="theme.warning" padding="2 6" radius="4">⚠ 未验证</text>
+            </row>
+            <row gap="16">
+              <text font-size="12" :color="theme.textMuted">作者：{{ detailPlugin.author }}</text>
+              <text font-size="12" :color="theme.textMuted">ID：{{ detailPlugin.id }}</text>
+              <text font-size="12" :color="theme.textMuted">许可证：{{ detailPlugin.license }}</text>
+              <text font-size="12" :color="theme.textMuted">包大小：{{ detailPlugin.size }}</text>
+            </row>
+            <row gap="8">
+              <button v-if="!detailPlugin.installed" variant="primary" @click="install(detailPlugin.id)">获取</button>
+              <button v-if="detailPlugin.installed && detailPlugin.hasUpdate" variant="primary" @click="update(detailPlugin.id)">更新</button>
+              <button v-if="detailPlugin.installed" variant="outline" @click="open(detailPlugin.id)">打开</button>
+              <button v-if="detailPlugin.installed" variant="outline" @click="uninstall(detailPlugin.id)">卸载</button>
+            </row>
+          </column>
+        </row>
 
-        <div class="detail-content">
-          <div class="tabs">
-            <button data-active="{{detailTab == 'overview'}}" on:click="switchTab:overview">概述</button>
-            <button data-active="{{detailTab == 'permissions'}}" on:click="switchTab:permissions">权限</button>
-            <button data-active="{{detailTab == 'versions'}}" on:click="switchTab:versions">版本历史</button>
-          </div>
+        <column gap="16">
+          <!-- Tab 按钮 -->
+          <row gap="8">
+            <button :variant="detailTab == 'overview' ? 'primary' : 'ghost'" @click="switchTab('overview')">概述</button>
+            <button :variant="detailTab == 'permissions' ? 'primary' : 'ghost'" @click="switchTab('permissions')">权限</button>
+            <button :variant="detailTab == 'versions' ? 'primary' : 'ghost'" @click="switchTab('versions')">版本历史</button>
+          </row>
 
-          <div class="tab-content">
-            <div v-if="detailTab == 'overview'">
-              <p>{{detailPlugin.description}}</p>
-              <div class="screenshots" v-if="detailPlugin.screenshots">
-                <img v-for="url in detailPlugin.screenshots" src="{{url}}" />
-              </div>
-              <div class="keywords">
-                <span class="chip" v-for="tag in detailPlugin.tags">{{tag}}</span>
-              </div>
-            </div>
+          <!-- 概述 -->
+          <column v-if="detailTab == 'overview'" gap="12">
+            <text font-size="13">{{ detailPlugin.description }}</text>
+            <row v-if="detailPlugin.tags" gap="8">
+              <text v-for="tag in detailPlugin.tags" :key="tag" font-size="11" :background="theme.surface" padding="4 8" radius="12">{{ tag }}</text>
+            </row>
+          </column>
 
-            <div v-if="detailTab == 'permissions'">
-              <div class="permission-list">
-                <div class="permission-item" v-for="perm in detailPlugin.permissions">
-                  <span class="name">{{perm.name}}</span>
-                  <span class="risk" data-level="{{perm.risk}}">{{perm.riskLabel}}</span>
-                  <p class="desc">{{perm.description}}</p>
-                </div>
-              </div>
-            </div>
+          <!-- 权限 -->
+          <column v-if="detailTab == 'permissions'" gap="8">
+            <row v-for="perm in detailPlugin.permissions" :key="perm.name" gap="12" padding="12" radius="6" border="surface">
+              <column grow="1" gap="4">
+                <text font-size="13" bold>{{ perm.name }}</text>
+                <text font-size="12" :color="theme.textMuted">{{ perm.description }}</text>
+              </column>
+              <text font-size="11" :background="perm.risk == 'high' ? theme.danger : perm.risk == 'medium' ? theme.warning : theme.success" padding="2 6" radius="4">{{ perm.riskLabel }}</text>
+            </row>
+          </column>
 
-            <div v-if="detailTab == 'versions'">
-              <div class="version-list">
-                <div class="version-item" v-for="ver in detailPlugin.versions">
-                  <div class="version-header">
-                    <span class="version">v{{ver.version}}</span>
-                    <span class="date">{{ver.publishedAt}}</span>
-                    <span class="revoked" v-if="ver.revoked">已撤销</span>
-                  </div>
-                  <p class="changelog">{{ver.changelog}}</p>
-                  <button v-if="ver.version != detailPlugin.version" on:click="install:detailPlugin.id:ver.version">安装此版本</button>
-                  <button v-if="ver.version == detailPlugin.previousVersion" on:click="rollback:detailPlugin.id">回退到此版本</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          <!-- 版本历史 -->
+          <column v-if="detailTab == 'versions'" gap="8">
+            <column v-for="ver in detailPlugin.versions" :key="ver.version" gap="8" padding="12" radius="6" border="surface">
+              <row gap="12" align="center">
+                <text font-size="13" bold>v{{ ver.version }}</text>
+                <text font-size="11" :color="theme.textMuted">{{ ver.publishedAt }}</text>
+                <text v-if="ver.revoked" font-size="11" :background="theme.danger" padding="2 6" radius="4">已撤销</text>
+              </row>
+              <text v-if="ver.changelog" font-size="12" :color="theme.textMuted">{{ ver.changelog }}</text>
+              <row gap="8">
+                <button v-if="ver.version != detailPlugin.version" variant="outline" @click="install(detailPlugin.id + ':' + ver.version)">安装此版本</button>
+                <button v-if="ver.version == detailPlugin.previousVersion" variant="outline" @click="rollback(detailPlugin.id)">回退到此版本</button>
+              </row>
+            </column>
+          </column>
+        </column>
 
-        <div class="detail-sidebar">
-          <div class="info-card">
-            <h3>信息</h3>
-            <dl>
-              <dt>版本</dt>
-              <dd>{{detailPlugin.version}}</dd>
-              <dt>最低宿主</dt>
-              <dd>{{detailPlugin.minHostVersion}}</dd>
-              <dt>主页</dt>
-              <dd><a on:click="openHomepage:detailPlugin.homepage">{{detailPlugin.homepage}}</a></dd>
-              <dt>举报</dt>
-              <dd><a on:click="reportPlugin:detailPlugin.id">举报此插件</a></dd>
-            </dl>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
+        <!-- 信息卡片 -->
+        <column width="250" padding="16" radius="8" border="surface" gap="8">
+          <text font-size="14" bold>信息</text>
+          <text font-size="11" :color="theme.textMuted">版本</text>
+          <text font-size="12">{{ detailPlugin.version }}</text>
+          <text font-size="11" :color="theme.textMuted">最低宿主</text>
+          <text font-size="12">{{ detailPlugin.minHostVersion }}</text>
+          <text font-size="11" :color="theme.textMuted">主页</text>
+          <text font-size="12" :color="theme.accent" cursor="pointer" @click="openHomepage(detailPlugin.homepage)">{{ detailPlugin.homepage }}</text>
+          <text font-size="11" :color="theme.textMuted">举报</text>
+          <text font-size="12" :color="theme.accent" cursor="pointer" @click="reportPlugin(detailPlugin.id)">举报此插件</text>
+        </column>
+      </column>
+    </column>
+  </row>
 </template>
-
-<style>
-.marketplace {
-  display: flex;
-  height: 100%;
-  font-family: system-ui, -apple-system, sans-serif;
-}
-
-.sidebar {
-  width: 200px;
-  border-right: 1px solid var(--border);
-  padding: 16px 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.categories {
-  flex: 1;
-}
-
-.category-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  width: 100%;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
-
-.category-item[data-active="true"] {
-  background: var(--accent-bg);
-  color: var(--accent);
-}
-
-.badge {
-  margin-left: auto;
-  padding: 2px 6px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: white;
-  font-size: 12px;
-}
-
-.badge[data-hidden="true"] {
-  display: none;
-}
-
-.divider {
-  height: 1px;
-  background: var(--border);
-  margin: 8px 0;
-}
-
-.content {
-  flex: 1;
-  padding: 24px;
-  overflow-y: auto;
-}
-
-.search-bar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 24px;
-}
-
-.search-bar input {
-  flex: 1;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.plugin-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.plugin-card {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.plugin-card:hover {
-  background: var(--hover-bg);
-}
-
-.icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-}
-
-.icon.large {
-  width: 72px;
-  height: 72px;
-  font-size: 36px;
-}
-
-.plugin-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.plugin-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.plugin-item:hover {
-  background: var(--hover-bg);
-}
-
-.plugin-item .info {
-  flex: 1;
-}
-
-.plugin-item h3 {
-  margin: 0 0 4px 0;
-  font-size: 14px;
-}
-
-.plugin-item p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  cursor: pointer;
-}
-
-button.primary {
-  background: var(--accent);
-  color: white;
-  border-color: var(--accent);
-}
-
-.detail-header {
-  margin-bottom: 24px;
-}
-
-.back-btn {
-  margin-bottom: 16px;
-}
-
-.plugin-info {
-  display: flex;
-  gap: 24px;
-}
-
-.plugin-info .meta {
-  flex: 1;
-}
-
-.plugin-info h1 {
-  margin: 0 0 8px 0;
-}
-
-.badges {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.badge.verified {
-  background: #10b981;
-  color: white;
-}
-
-.badge.unverified {
-  background: #f59e0b;
-  color: white;
-}
-
-.info-row {
-  display: flex;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-bottom: 16px;
-}
-
-.action-row {
-  display: flex;
-  gap: 8px;
-}
-
-.tabs {
-  display: flex;
-  gap: 8px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
-}
-
-.tabs button {
-  padding: 8px 16px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-}
-
-.tabs button[data-active="true"] {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
-}
-
-.detail-content {
-  margin-bottom: 24px;
-}
-
-.screenshots {
-  display: flex;
-  gap: 8px;
-  margin: 16px 0;
-}
-
-.screenshots img {
-  max-width: 200px;
-  border-radius: 4px;
-}
-
-.keywords {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.chip {
-  padding: 4px 8px;
-  background: var(--chip-bg);
-  border-radius: 12px;
-  font-size: 12px;
-}
-
-.permission-item {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  margin-bottom: 8px;
-}
-
-.permission-item .name {
-  font-weight: 600;
-}
-
-.permission-item .risk {
-  margin-left: 8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.permission-item .risk[data-level="low"] {
-  background: #10b981;
-  color: white;
-}
-
-.permission-item .risk[data-level="medium"] {
-  background: #f59e0b;
-  color: white;
-}
-
-.permission-item .risk[data-level="high"] {
-  background: #ef4444;
-  color: white;
-}
-
-.version-item {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  margin-bottom: 8px;
-}
-
-.version-header {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.version-header .version {
-  font-weight: 600;
-}
-
-.version-header .revoked {
-  color: #ef4444;
-  font-size: 12px;
-}
-
-.detail-sidebar {
-  position: sticky;
-  top: 24px;
-}
-
-.info-card {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.info-card h3 {
-  margin: 0 0 12px 0;
-  font-size: 14px;
-}
-
-.info-card dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-}
-
-.info-card dt {
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.info-card dd {
-  margin: 0;
-  font-size: 12px;
-}
-
-.info-card a {
-  color: var(--accent);
-  cursor: pointer;
-}
-</style>
